@@ -1,0 +1,4247 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0E2342" />
+  <title>Arrow Escape</title>
+  <meta name="description" content="A clean, responsive arrow tap puzzle game with thousands of solvable procedural levels, two game modes, daily challenges, and offline LocalStorage progression." />
+  <meta property="og:title" content="Arrow Escape" />
+  <meta property="og:description" content="Tap arrows along clear paths to escape the dotted grid. Thousands of solvable procedural levels, daily challenges, and two game modes." />
+  <meta property="og:type" content="website" />
+  <style>
+    :root {
+      --bg: #F6F8FB;
+      --surface: #FFFFFF;
+      --surface-muted: #EDF1F7;
+      --surface-hover: #E3E9F3;
+      --border: #DCE3ED;
+      --border-strong: #C3CEDD;
+      --navy: #0E2342;
+      --navy-hover: #17345E;
+      --ink: #0F1E33;
+      --ink-muted: #5A6B82;
+      --ink-subtle: #7B8BA0;
+      --dot: #C9D4E3;
+      --accent: #2563EB;
+      --accent-hover: #1D4ED8;
+      --accent-soft: #EBF2FF;
+      --success: #0F9D6D;
+      --success-soft: #E8F7F1;
+      --amber: #D97706;
+      --amber-soft: #FEF4E2;
+      --danger: #DC2626;
+      --danger-soft: #FEECEC;
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-xl: 24px;
+      --shadow-sm: 0 2px 8px rgba(14, 35, 66, 0.05);
+      --shadow-md: 0 10px 30px rgba(14, 35, 66, 0.07);
+      --shadow-lg: 0 18px 50px rgba(14, 35, 66, 0.14);
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+      --font: "Plus Jakarta Sans", "Outfit", "SF Pro Display", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 16px;
+      line-height: 1.45;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      touch-action: manipulation;
+    }
+
+    button, input {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    /* App Shell */
+    .app {
+      min-height: 100dvh;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: var(--bg);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .screen {
+      display: none;
+      width: 100%;
+      max-width: 1080px;
+      min-height: 100dvh;
+      flex-direction: column;
+      padding: 16px;
+      padding-top: max(16px, env(safe-area-inset-top, 16px));
+      padding-bottom: max(20px, env(safe-area-inset-bottom, 20px));
+      animation: screenIn 240ms var(--ease);
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    @keyframes screenIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .reduce-motion .screen,
+    .reduce-motion .modal-card,
+    .reduce-motion .toast {
+      animation: none !important;
+      transition: none !important;
+    }
+
+    /* Shared Top Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 52px;
+      margin-bottom: 16px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--navy);
+      transition: background 150ms var(--ease), transform 120ms var(--ease), border-color 150ms var(--ease);
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-muted);
+      border-color: var(--border-strong);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .icon-btn .dot-alert {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--danger);
+      border: 2px solid var(--surface);
+    }
+
+    /* Primary & Secondary Buttons */
+    .btn-primary {
+      min-height: 52px;
+      padding: 0 24px;
+      border-radius: var(--radius-md);
+      background: var(--navy);
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.01em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 6px 18px rgba(14, 35, 66, 0.18);
+      transition: background 150ms var(--ease), transform 120ms var(--ease), box-shadow 150ms var(--ease);
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover {
+      background: var(--navy-hover);
+      box-shadow: 0 8px 22px rgba(14, 35, 66, 0.24);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.22);
+    }
+
+    .btn-accent:hover {
+      background: var(--accent-hover);
+      box-shadow: 0 8px 22px rgba(37, 99, 235, 0.28);
+    }
+
+    .btn-secondary {
+      min-height: 46px;
+      padding: 0 18px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--navy);
+      font-weight: 600;
+      font-size: 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 150ms var(--ease), transform 120ms var(--ease), border-color 150ms var(--ease);
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-muted);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-danger {
+      min-height: 46px;
+      padding: 0 18px;
+      border-radius: var(--radius-md);
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-weight: 700;
+      font-size: 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity 150ms var(--ease), transform 120ms var(--ease);
+      white-space: nowrap;
+    }
+
+    .btn-danger:hover {
+      opacity: 0.9;
+    }
+
+    .btn-danger:active {
+      transform: scale(0.97);
+    }
+
+    /* Segmented Mode Control */
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 4px;
+      background: var(--surface-muted);
+      border-radius: 12px;
+      gap: 4px;
+    }
+
+    .seg-btn {
+      min-height: 40px;
+      padding: 0 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      transition: background 160ms var(--ease), color 160ms var(--ease), box-shadow 160ms var(--ease);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--navy);
+      box-shadow: 0 2px 6px rgba(14, 35, 66, 0.08);
+    }
+
+    /* ================= HOME SCREEN ================= */
+    .home-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      flex: 1;
+      align-content: start;
+    }
+
+    @media (min-width: 860px) {
+      .screen-home {
+        justify-content: center;
+        padding: 32px 28px;
+      }
+      .home-layout {
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+        gap: 36px;
+        align-items: center;
+      }
+    }
+
+    .home-brand-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .home-logo {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-mark {
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .logo-text h1 {
+      font-size: clamp(26px, 4.5vw, 38px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      color: var(--navy);
+    }
+
+    .logo-sub {
+      font-size: 13px;
+      color: var(--ink-muted);
+      margin-top: 3px;
+      font-weight: 500;
+    }
+
+    .home-hero-copy {
+      font-size: 15px;
+      color: var(--ink-muted);
+      line-height: 1.55;
+      margin-bottom: 20px;
+      max-width: 46ch;
+    }
+
+    .home-stats-line {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin-bottom: 20px;
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--navy);
+      line-height: 1.15;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-subtle);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .home-mode-wrap {
+      margin-bottom: 16px;
+    }
+
+    .mode-desc {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      margin-top: 8px;
+      padding-left: 2px;
+    }
+
+    .home-cta-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .home-cta-main {
+      min-height: 58px;
+      font-size: 17px;
+      border-radius: var(--radius-lg);
+      width: 100%;
+    }
+
+    .home-cta-meta {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .home-nav-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .menu-tile {
+      min-height: 76px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+      text-align: left;
+      transition: background 150ms var(--ease), transform 120ms var(--ease), border-color 150ms var(--ease);
+      position: relative;
+    }
+
+    .menu-tile:hover {
+      background: #FAFBFD;
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .menu-tile:active {
+      transform: scale(0.98);
+    }
+
+    .menu-tile-top {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--navy);
+    }
+
+    .menu-tile-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-top: 8px;
+    }
+
+    .menu-tile-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 1px;
+    }
+
+    .menu-tile .dot-alert {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--amber);
+    }
+
+    /* Desktop preview board on home screen */
+    .home-preview-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 20px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    @media (max-width: 859px) {
+      .home-preview-card {
+        display: none;
+      }
+    }
+
+    .preview-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+
+    .preview-board {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 16px;
+      background: #FFFFFF;
+      border: 1px solid #EEF2F7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .preview-board svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .preview-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    .preview-hint-text {
+      color: var(--navy);
+      font-weight: 600;
+    }
+
+    /* ================= LEVEL SELECTION SCREEN ================= */
+    .screen-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--navy);
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .levels-summary {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .levels-summary-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .levels-progress-text {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--navy);
+    }
+
+    .levels-progress-sub {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--surface-muted);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--navy);
+      border-radius: 999px;
+      transition: width 260ms var(--ease);
+    }
+
+    .chapter-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+      scrollbar-width: none;
+    }
+
+    .chapter-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chapter-btn {
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 150ms var(--ease), color 150ms var(--ease), border-color 150ms var(--ease);
+    }
+
+    .chapter-btn.active {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #FFFFFF;
+    }
+
+    .levels-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .page-nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .page-btn {
+      min-height: 40px;
+      min-width: 40px;
+      padding: 0 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--navy);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .page-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .page-info {
+      font-size: 13px;
+      color: var(--ink-muted);
+      font-weight: 600;
+      min-width: 82px;
+      text-align: center;
+    }
+
+    .jump-form {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .jump-input {
+      width: 96px;
+      height: 40px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--navy);
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .levels-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      padding-bottom: 24px;
+    }
+
+    @media (min-width: 640px) {
+      .levels-grid {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 920px) {
+      .levels-grid {
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+      }
+    }
+
+    .level-cell {
+      aspect-ratio: 1 / 1;
+      min-height: 54px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      position: relative;
+      transition: transform 120ms var(--ease), border-color 150ms var(--ease), background 150ms var(--ease);
+    }
+
+    .level-cell.unlocked:hover {
+      border-color: var(--navy);
+      transform: translateY(-1px);
+    }
+
+    .level-cell.unlocked:active {
+      transform: scale(0.95);
+    }
+
+    .level-cell.completed {
+      background: var(--surface);
+      border-color: #BBD4F8;
+    }
+
+    .level-cell.current {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #FFFFFF;
+      box-shadow: 0 6px 14px rgba(14, 35, 66, 0.22);
+    }
+
+    .level-cell.locked {
+      background: var(--surface-muted);
+      border-color: transparent;
+      color: var(--ink-subtle);
+      cursor: pointer;
+    }
+
+    .level-num {
+      font-size: 14.5px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .level-cell.locked .level-num {
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .level-stars {
+      display: flex;
+      align-items: center;
+      gap: 1.5px;
+      height: 11px;
+    }
+
+    /* ================= DAILY CHALLENGE SCREEN ================= */
+    .daily-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      max-width: 780px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (min-width: 760px) {
+      .daily-layout {
+        grid-template-columns: 1.15fr 0.85fr;
+        align-items: start;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .daily-card-kicker {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .daily-card-title {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--navy);
+      letter-spacing: -0.025em;
+      margin-bottom: 8px;
+    }
+
+    .daily-meta-row {
+      font-size: 13.5px;
+      color: var(--ink-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .daily-reward-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--bg);
+      margin-bottom: 18px;
+      text-align: center;
+    }
+
+    .daily-reward-val {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+
+    .daily-reward-lbl {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .streak-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-top: 14px;
+    }
+
+    .streak-day {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 4px;
+      border-radius: 10px;
+      background: var(--bg);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    .streak-day.done {
+      background: var(--success-soft);
+      color: var(--success);
+    }
+
+    .streak-day.today {
+      outline: 2px solid var(--navy);
+      outline-offset: -1px;
+      color: var(--navy);
+    }
+
+    .streak-circle {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .streak-day.done .streak-circle {
+      background: var(--success);
+      border-color: var(--success);
+      color: #FFFFFF;
+    }
+
+    /* ================= REWARDS SCREEN ================= */
+    .rewards-wrap {
+      max-width: 780px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .login-days-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 14px 0 16px;
+    }
+
+    @media (min-width: 600px) {
+      .login-days-grid {
+        grid-template-columns: repeat(7, 1fr);
+      }
+    }
+
+    .login-day-box {
+      padding: 10px 6px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .login-day-box.claimed {
+      background: var(--success-soft);
+      border-color: #BCE7D7;
+      color: var(--success);
+    }
+
+    .login-day-box.ready {
+      background: var(--amber-soft);
+      border-color: #F4CE86;
+      color: var(--navy);
+    }
+
+    .login-day-num {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+
+    .login-day-val {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+
+    .badge-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    @media (min-width: 640px) {
+      .badge-list {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .badge-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .badge-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .badge-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+    .badge-desc {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .badge-reward {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--amber);
+      white-space: nowrap;
+    }
+
+    .badge-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .badge-claim-btn {
+      min-height: 36px;
+      padding: 0 14px;
+      border-radius: 9px;
+      background: var(--navy);
+      color: #FFFFFF;
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-claim-btn:disabled {
+      background: var(--success-soft);
+      color: var(--success);
+      cursor: default;
+    }
+
+    /* ================= GAMEPLAY SCREEN ================= */
+    .screen-game {
+      max-width: 960px;
+      justify-content: space-between;
+      padding-top: max(10px, env(safe-area-inset-top, 10px));
+      padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));
+    }
+
+    .game-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 52px;
+    }
+
+    .game-title-block {
+      min-width: 0;
+    }
+
+    .game-level-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--navy);
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .game-level-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hud-cluster {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .hearts-row {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .heart-icon {
+      width: 22px;
+      height: 22px;
+      transition: transform 200ms var(--ease), opacity 200ms var(--ease);
+    }
+
+    .heart-icon.lost {
+      opacity: 0.25;
+      transform: scale(0.88);
+    }
+
+    .heart-icon.bump {
+      animation: heartBreak 380ms var(--ease);
+    }
+
+    @keyframes heartBreak {
+      0% { transform: scale(1); }
+      30% { transform: scale(1.3); }
+      60% { transform: scale(0.82); }
+      100% { transform: scale(0.88); }
+    }
+
+    .score-display {
+      text-align: right;
+      min-width: 52px;
+    }
+
+    .score-val {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--navy);
+      line-height: 1.1;
+    }
+
+    .score-lbl {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--ink-subtle);
+    }
+
+    .game-meta-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 6px 8px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      min-height: 30px;
+    }
+
+    .game-meta-bar strong {
+      color: var(--navy);
+      font-weight: 700;
+    }
+
+    .sep {
+      color: var(--border-strong);
+      user-select: none;
+    }
+
+    .board-stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 280px;
+      padding: 4px 0;
+      position: relative;
+    }
+
+    .board-frame {
+      width: 100%;
+      max-width: min(100%, calc(100dvh - 210px), 640px);
+      aspect-ratio: 1 / 1;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-md);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+    }
+
+    .board-frame.shake {
+      animation: boardShake 320ms ease-in-out;
+    }
+
+    @keyframes boardShake {
+      0%, 100% { transform: translateX(0); }
+      22% { transform: translateX(-5px); }
+      55% { transform: translateX(5px); }
+      80% { transform: translateX(-2px); }
+    }
+
+    #game-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .arrow-group {
+      cursor: pointer;
+    }
+
+    .arrow-body {
+      fill: none;
+      stroke: var(--navy);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 140ms var(--ease);
+    }
+
+    .arrow-head {
+      fill: var(--navy);
+      transition: fill 140ms var(--ease);
+    }
+
+    .arrow-hit {
+      fill: none;
+      stroke: transparent;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: stroke;
+    }
+
+    @media (hover: hover) {
+      .arrow-group:not(.removing):hover .arrow-body {
+        stroke: #1D4ED8;
+      }
+      .arrow-group:not(.removing):hover .arrow-head {
+        fill: #1D4ED8;
+      }
+    }
+
+    .arrow-group.hinted .arrow-body {
+      stroke: var(--accent);
+    }
+
+    .arrow-group.hinted .arrow-head {
+      fill: var(--accent);
+    }
+
+    .arrow-group.blocked-flash .arrow-body {
+      stroke: var(--danger);
+    }
+
+    .arrow-group.blocked-flash .arrow-head {
+      fill: var(--danger);
+    }
+
+    .arrow-group.removing {
+      pointer-events: none;
+    }
+
+    .hint-ray {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 7;
+      stroke-linecap: round;
+      stroke-dasharray: 16 14;
+      opacity: 0.78;
+      pointer-events: none;
+      animation: rayDash 650ms linear infinite;
+    }
+
+    @keyframes rayDash {
+      from { stroke-dashoffset: 30; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    .blocker-ring {
+      fill: rgba(220, 38, 38, 0.14);
+      stroke: var(--danger);
+      stroke-width: 5;
+      pointer-events: none;
+      animation: blockerPop 450ms var(--ease) forwards;
+    }
+
+    @keyframes blockerPop {
+      0% { transform: scale(0.75); opacity: 0.95; }
+      100% { transform: scale(1.2); opacity: 0; }
+    }
+
+    /* Floating score pop inside board */
+    .fx-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .float-pop {
+      position: absolute;
+      font-weight: 800;
+      font-size: 14px;
+      color: var(--navy);
+      white-space: nowrap;
+      transform: translate(-50%, -50%);
+      animation: popRise 720ms var(--ease) forwards;
+      text-shadow: 0 1px 0 rgba(255,255,255,0.9);
+    }
+
+    .float-pop.bonus {
+      color: var(--success);
+    }
+
+    .float-pop.bad {
+      color: var(--danger);
+    }
+
+    @keyframes popRise {
+      0% { opacity: 0; transform: translate(-50%, -20%) scale(0.85); }
+      20% { opacity: 1; transform: translate(-50%, -60%) scale(1.05); }
+      100% { opacity: 0; transform: translate(-50%, -145%) scale(0.95); }
+    }
+
+    .particle {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      pointer-events: none;
+      animation: confettiFly 780ms var(--ease) forwards;
+    }
+
+    @keyframes confettiFly {
+      0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+      100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.3); opacity: 0; }
+    }
+
+    /* Bottom Gameplay Toolbar */
+    .game-toolbar {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr 1fr;
+      gap: 10px;
+      padding-top: 12px;
+      width: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    .tool-btn {
+      min-height: 52px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--navy);
+      font-weight: 700;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 150ms var(--ease), transform 120ms var(--ease), border-color 150ms var(--ease);
+      white-space: nowrap;
+      padding: 0 12px;
+    }
+
+    .tool-btn:hover {
+      background: var(--surface-muted);
+      border-color: var(--border-strong);
+    }
+
+    .tool-btn:active {
+      transform: scale(0.96);
+    }
+
+    .tool-btn.hint-primary {
+      background: var(--accent-soft);
+      border-color: #C7DBFF;
+      color: var(--accent);
+    }
+
+    .tool-btn.hint-primary:hover {
+      background: #DCE8FF;
+    }
+
+    .tool-count {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--navy);
+      opacity: 0.78;
+    }
+
+    /* ================= MODALS ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(14, 35, 66, 0.42);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border-radius: var(--radius-xl);
+      padding: 24px;
+      box-shadow: var(--shadow-lg);
+      animation: modalIn 220ms var(--ease);
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.94) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .modal-title {
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--navy);
+      letter-spacing: -0.02em;
+    }
+
+    .modal-body-text {
+      font-size: 14.5px;
+      color: var(--ink-muted);
+      line-height: 1.5;
+      margin-bottom: 20px;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-actions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Win Stars & Breakdown */
+    .win-stars {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 8px 0 16px;
+    }
+
+    .win-star {
+      width: 42px;
+      height: 42px;
+      transition: transform 280ms var(--ease);
+    }
+
+    .win-star.earned {
+      animation: starPop 420ms var(--ease) both;
+    }
+
+    .win-star:nth-child(2).earned { animation-delay: 110ms; }
+    .win-star:nth-child(3).earned { animation-delay: 220ms; }
+
+    @keyframes starPop {
+      0% { transform: scale(0.3) rotate(-20deg); opacity: 0; }
+      70% { transform: scale(1.18) rotate(4deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    .breakdown-list {
+      background: var(--bg);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 13.5px;
+    }
+
+    .breakdown-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--ink-muted);
+    }
+
+    .breakdown-row strong {
+      color: var(--navy);
+      font-weight: 700;
+    }
+
+    .breakdown-row.total {
+      padding-top: 7px;
+      margin-top: 3px;
+      border-top: 1px solid var(--border);
+      color: var(--navy);
+      font-weight: 800;
+      font-size: 15px;
+    }
+
+    /* Settings Rows */
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid #EEF2F7;
+    }
+
+    .setting-row:last-of-type {
+      border-bottom: none;
+    }
+
+    .setting-label {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--navy);
+    }
+
+    .setting-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .toggle {
+      width: 50px;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      position: relative;
+      transition: background 160ms var(--ease);
+      flex-shrink: 0;
+    }
+
+    .toggle::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 2px 4px rgba(14, 35, 66, 0.2);
+      transition: transform 160ms var(--ease);
+    }
+
+    .toggle.on {
+      background: var(--navy);
+    }
+
+    .toggle.on::after {
+      transform: translateX(22px);
+    }
+
+    .anim-seg {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: var(--surface-muted);
+      padding: 3px;
+      border-radius: 10px;
+      margin-top: 8px;
+    }
+
+    .anim-seg button {
+      min-height: 36px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    .anim-seg button.active {
+      background: var(--surface);
+      color: var(--navy);
+      box-shadow: 0 1px 4px rgba(14, 35, 66, 0.1);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: max(22px, env(safe-area-inset-bottom, 22px));
+      transform: translateX(-50%) translateY(16px);
+      background: var(--navy);
+      color: #FFFFFF;
+      padding: 11px 18px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms var(--ease), transform 180ms var(--ease);
+      z-index: 200;
+      white-space: nowrap;
+      max-width: calc(100vw - 32px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Mobile compact adjustments */
+    @media (max-width: 400px) {
+      .home-stats-line {
+        padding: 12px;
+        gap: 6px;
+      }
+      .stat-value { font-size: 16px; }
+      .screen { padding: 12px; }
+      .game-toolbar { gap: 8px; }
+      .tool-btn { font-size: 13px; padding: 0 8px; gap: 6px; }
+      .hud-cluster { gap: 8px; }
+      .heart-icon { width: 19px; height: 19px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+
+    <!-- ================= HOME SCREEN ================= -->
+    <section class="screen screen-home active" id="screen-home" aria-label="Main Menu">
+      <div class="home-layout">
+        <div>
+          <div class="home-brand-bar">
+            <div class="home-logo">
+              <div class="logo-mark" aria-hidden="true">
+                <svg width="34" height="34" viewBox="0 0 40 40" fill="none">
+                  <circle cx="9" cy="9" r="2" fill="#C9D4E3"/>
+                  <circle cx="20" cy="9" r="2" fill="#C9D4E3"/>
+                  <circle cx="31" cy="9" r="2" fill="#C9D4E3"/>
+                  <circle cx="9" cy="20" r="2" fill="#C9D4E3"/>
+                  <circle cx="31" cy="20" r="2" fill="#C9D4E3"/>
+                  <circle cx="9" cy="31" r="2" fill="#C9D4E3"/>
+                  <circle cx="20" cy="31" r="2" fill="#C9D4E3"/>
+                  <circle cx="31" cy="31" r="2" fill="#C9D4E3"/>
+                  <path d="M9 31V22C9 20.343 10.343 19 12 19H27" stroke="#0E2342" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M24 12.5L33 19L24 25.5V12.5Z" fill="#2563EB"/>
+                </svg>
+              </div>
+              <div class="logo-text">
+                <h1>Arrow Escape</h1>
+                <div class="logo-sub">Tap puzzle · 10,000+ levels</div>
+              </div>
+            </div>
+            <button class="icon-btn" id="home-settings-btn" aria-label="Settings">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              </svg>
+            </button>
+          </div>
+
+          <p class="home-hero-copy">
+            Find the open lane and slide every bent arrow off the dotted grid. Every level is reverse-built and verified solvable.
+          </p>
+
+          <div class="home-stats-line" aria-label="Player statistics">
+            <div class="stat-item">
+              <span class="stat-value tabular" id="stat-cleared">0</span>
+              <span class="stat-label">Cleared</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-value tabular" id="stat-stars">0</span>
+              <span class="stat-label">Stars</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-value tabular" id="stat-coins">100</span>
+              <span class="stat-label">Coins</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-value tabular" id="stat-best">0</span>
+              <span class="stat-label">Best score</span>
+            </div>
+          </div>
+
+          <div class="home-mode-wrap">
+            <div class="segmented" role="tablist" aria-label="Game Mode">
+              <button class="seg-btn active" id="mode-btn-classic" data-mode="classic" role="tab" aria-selected="true">Clear the Board</button>
+              <button class="seg-btn" id="mode-btn-findpath" data-mode="findpath" role="tab" aria-selected="false">Find the Free Path</button>
+            </div>
+            <div class="mode-desc" id="mode-desc">Clear every arrow by tapping those with an unobstructed exit path.</div>
+          </div>
+
+          <div class="home-cta-stack">
+            <button class="btn-primary home-cta-main" id="home-play-btn">
+              <span id="home-play-label">Play Level 1</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M8 5v14l11-7z"/>
+              </svg>
+            </button>
+            <div class="home-cta-meta" id="home-cta-meta">
+              <span id="home-meta-tier">Beginner</span>
+              <span class="sep">·</span>
+              <span id="home-meta-grid">4×4 grid</span>
+              <span class="sep">·</span>
+              <span id="home-meta-hints">5 free hints</span>
+            </div>
+          </div>
+
+          <div class="home-nav-grid">
+            <button class="menu-tile" id="nav-levels-btn">
+              <div class="menu-tile-top">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                  <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                  <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                  <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+                </svg>
+                <span class="tabular" style="font-size:12px;color:var(--ink-subtle);font-weight:700;" id="tile-levels-prog">1/1000+</span>
+              </div>
+              <div>
+                <div class="menu-tile-title">Level Map</div>
+                <div class="menu-tile-sub">Chapters &amp; saved progress</div>
+              </div>
+            </button>
+
+            <button class="menu-tile" id="nav-daily-btn">
+              <div class="menu-tile-top">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2"/>
+                  <line x1="16" y1="2" x2="16" y2="6"/>
+                  <line x1="8" y1="2" x2="8" y2="6"/>
+                  <line x1="3" y1="10" x2="21" y2="10"/>
+                </svg>
+                <span class="dot-alert" id="daily-alert-dot" style="display:none;background:var(--accent);"></span>
+              </div>
+              <div>
+                <div class="menu-tile-title">Daily Challenge</div>
+                <div class="menu-tile-sub" id="tile-daily-sub">Ready · Streak 0</div>
+              </div>
+            </button>
+
+            <button class="menu-tile" id="nav-rewards-btn">
+              <div class="menu-tile-top">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="8" r="6"/>
+                  <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>
+                </svg>
+                <span class="dot-alert" id="rewards-alert-dot" style="display:none;"></span>
+              </div>
+              <div>
+                <div class="menu-tile-title">Rewards &amp; Badges</div>
+                <div class="menu-tile-sub" id="tile-rewards-sub">Daily bonus &amp; 12 badges</div>
+              </div>
+            </button>
+
+            <button class="menu-tile" id="nav-continue-other-btn">
+              <div class="menu-tile-top">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="16 3 21 3 21 8"/>
+                  <line x1="4" y1="20" x2="21" y2="3"/>
+                  <polyline points="21 16 21 21 16 21"/>
+                  <line x1="15" y1="15" x2="21" y2="21"/>
+                  <line x1="4" y1="4" x2="9" y2="9"/>
+                </svg>
+                <span class="tabular" style="font-size:12px;color:var(--ink-subtle);font-weight:700;" id="tile-other-lvl">Lv. 1</span>
+              </div>
+              <div>
+                <div class="menu-tile-title" id="tile-other-title">Free Path Mode</div>
+                <div class="menu-tile-sub">Jump into mode B</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Interactive Preview Board (Desktop) -->
+        <aside class="home-preview-card" aria-label="Interactive puzzle preview">
+          <div class="preview-header">
+            <span id="preview-title">Preview · Level 1</span>
+            <span id="preview-tier">Tap an arrow to test</span>
+          </div>
+          <div class="preview-board">
+            <svg id="preview-svg" viewBox="0 0 480 480" aria-label="Live puzzle board preview"></svg>
+          </div>
+          <div class="preview-footer">
+            <span class="preview-hint-text" id="preview-status">Only arrows with a clear path escape.</span>
+            <button class="btn-secondary" style="min-height:36px;padding:0 12px;font-size:12.5px;" id="preview-reset-btn">Reset preview</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================= LEVEL SELECTION SCREEN ================= -->
+    <section class="screen screen-levels" id="screen-levels" aria-label="Level Selection">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="levels-back-btn" aria-label="Back to Menu">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <h2 class="screen-title">Level Map</h2>
+        </div>
+        <div class="topbar-right">
+          <div class="segmented" style="width:210px;">
+            <button class="seg-btn active" id="lvl-mode-classic" data-mode="classic" style="min-height:34px;font-size:12px;">Classic</button>
+            <button class="seg-btn" id="lvl-mode-findpath" data-mode="findpath" style="min-height:34px;font-size:12px;">Free Path</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="levels-summary">
+        <div class="levels-summary-row">
+          <span class="levels-progress-text tabular" id="levels-prog-text">0 completed · Highest unlocked: 1</span>
+          <span class="levels-progress-sub tabular" id="levels-stars-text">0 stars earned</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="levels-prog-bar" style="width:0%"></div>
+        </div>
+      </div>
+
+      <div class="chapter-strip" id="chapter-strip" role="tablist" aria-label="Difficulty Chapters"></div>
+
+      <div class="levels-controls">
+        <div class="page-nav">
+          <button class="page-btn" id="page-prev-btn" aria-label="Previous page">Prev</button>
+          <span class="page-info tabular" id="page-info">1–20</span>
+          <button class="page-btn" id="page-next-btn" aria-label="Next page">Next</button>
+        </div>
+        <form class="jump-form" id="jump-form">
+          <label for="jump-input" class="sr-only">Jump to level number</label>
+          <input class="jump-input tabular" id="jump-input" type="number" min="1" max="99999" placeholder="Level #" />
+          <button class="page-btn" type="submit">Go</button>
+        </form>
+      </div>
+
+      <div class="levels-grid" id="levels-grid"></div>
+    </section>
+
+    <!-- ================= DAILY CHALLENGE SCREEN ================= -->
+    <section class="screen screen-daily" id="screen-daily" aria-label="Daily Challenge">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="daily-back-btn" aria-label="Back to Menu">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <h2 class="screen-title">Daily Challenge</h2>
+        </div>
+        <div class="topbar-right">
+          <span class="tabular" style="font-size:13.5px;font-weight:700;color:var(--navy);" id="daily-coins-top">100 coins</span>
+        </div>
+      </header>
+
+      <div class="daily-layout">
+        <div class="card">
+          <div class="daily-card-kicker" id="daily-date-label">Today</div>
+          <h3 class="daily-card-title" id="daily-status-title">Daily Puzzle</h3>
+          <div class="daily-meta-row" id="daily-meta-row">
+            <span id="daily-diff-lbl">Medium</span>
+            <span class="sep">·</span>
+            <span id="daily-grid-lbl">8×8 grid</span>
+            <span class="sep">·</span>
+            <span id="daily-arrows-lbl">22 arrows</span>
+          </div>
+
+          <div class="daily-reward-strip">
+            <div>
+              <div class="daily-reward-val tabular">+75</div>
+              <div class="daily-reward-lbl">Coins</div>
+            </div>
+            <div>
+              <div class="daily-reward-val tabular">+1</div>
+              <div class="daily-reward-lbl">Free hint</div>
+            </div>
+            <div>
+              <div class="daily-reward-val tabular">1–3</div>
+              <div class="daily-reward-lbl">Stars</div>
+            </div>
+          </div>
+
+          <button class="btn-primary" style="width:100%;" id="daily-play-btn">Play Today's Challenge</button>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <h3 style="font-size:17px;font-weight:800;color:var(--navy);">Streak</h3>
+            <span class="tabular" style="font-size:14px;font-weight:800;color:var(--amber);" id="daily-streak-num">0 days</span>
+          </div>
+          <div style="font-size:13px;color:var(--ink-muted);" id="daily-streak-best">Best streak: 0 · Total solved: 0</div>
+          <div class="streak-grid" id="daily-streak-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= REWARDS & BADGES SCREEN ================= -->
+    <section class="screen screen-rewards" id="screen-rewards" aria-label="Rewards and Achievements">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="rewards-back-btn" aria-label="Back to Menu">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <h2 class="screen-title">Rewards &amp; Badges</h2>
+        </div>
+        <div class="topbar-right">
+          <span class="tabular" style="font-size:13.5px;font-weight:700;color:var(--navy);" id="rewards-coins-top">100 coins</span>
+        </div>
+      </header>
+
+      <div class="rewards-wrap">
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <div>
+              <h3 style="font-size:17px;font-weight:800;color:var(--navy);">Daily Login Bonus</h3>
+              <p style="font-size:13px;color:var(--ink-muted);margin-top:2px;" id="login-bonus-sub">Claim coins and free hints every day.</p>
+            </div>
+            <span class="tabular" style="font-size:12.5px;font-weight:700;color:var(--ink-subtle);" id="login-cycle-lbl">Day 1 / 7</span>
+          </div>
+          <div class="login-days-grid" id="login-days-grid"></div>
+          <button class="btn-primary" style="width:100%;" id="claim-login-btn">Claim Today's Bonus</button>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 2px 0;">
+          <h3 style="font-size:17px;font-weight:800;color:var(--navy);">Achievement Badges</h3>
+          <span class="tabular" style="font-size:13px;color:var(--ink-muted);font-weight:600;" id="badges-summary-lbl">0 / 12 claimed</span>
+        </div>
+
+        <div class="badge-list" id="badge-list"></div>
+      </div>
+    </section>
+
+    <!-- ================= GAMEPLAY SCREEN ================= -->
+    <section class="screen screen-game" id="screen-game" aria-label="Gameplay">
+      <header class="game-header">
+        <div class="topbar-left">
+          <button class="icon-btn" id="game-back-btn" aria-label="Back to Menu">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <div class="game-title-block">
+            <div class="game-level-title tabular" id="game-level-title">Level 1</div>
+            <div class="game-level-sub" id="game-level-sub">Beginner · Clear the Board</div>
+          </div>
+        </div>
+
+        <div class="hud-cluster">
+          <div class="hearts-row" id="hearts-row" aria-label="Hearts remaining"></div>
+          <div class="score-display">
+            <div class="score-val tabular" id="game-score">0</div>
+            <div class="score-lbl">Score</div>
+          </div>
+          <button class="icon-btn" id="game-settings-btn" aria-label="Settings">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="game-meta-bar" id="game-meta-bar">
+        <span><strong class="tabular" id="meta-remaining">0</strong> arrows left</span>
+        <span class="sep">·</span>
+        <span><strong class="tabular" id="meta-grid-size">4×4</strong></span>
+        <span class="sep" id="meta-free-sep" style="display:none;">·</span>
+        <span id="meta-free-wrap" style="display:none;"><strong class="tabular" id="meta-free-count">0</strong> open</span>
+        <span class="sep" id="meta-chain-sep" style="display:none;">·</span>
+        <span id="meta-chain-wrap" style="display:none;">Chain <strong class="tabular" id="meta-chain">×1</strong></span>
+        <span class="sep">·</span>
+        <span><strong class="tabular" id="meta-coins">100</strong> coins</span>
+      </div>
+
+      <main class="board-stage">
+        <div class="board-frame" id="board-frame">
+          <svg id="game-svg" viewBox="0 0 600 600" role="application" aria-label="Arrow puzzle board"></svg>
+          <div class="fx-layer" id="fx-layer" aria-hidden="true"></div>
+        </div>
+      </main>
+
+      <footer class="game-toolbar">
+        <button class="tool-btn hint-primary" id="btn-hint" aria-label="Use Hint">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18h6"/>
+            <path d="M10 22h4"/>
+            <path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2v.3h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/>
+          </svg>
+          <span>Hint</span>
+          <span class="tool-count tabular" id="hint-count-lbl">5</span>
+        </button>
+
+        <button class="tool-btn" id="btn-restart" aria-label="Restart Level">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+            <path d="M3 3v5h5"/>
+          </svg>
+          <span>Restart</span>
+        </button>
+
+        <button class="tool-btn" id="btn-map" aria-label="Open Level Map">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.2"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.2"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.2"/>
+            <rect x="14" y="14" width="7" height="7" rx="1.2"/>
+          </svg>
+          <span>Levels</span>
+        </button>
+      </footer>
+    </section>
+
+  </div>
+
+  <!-- ================= SETTINGS MODAL ================= -->
+  <div class="modal-backdrop" id="modal-settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title" id="settings-title">Settings</h3>
+        <button class="icon-btn" id="settings-close-btn" aria-label="Close Settings">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Sound effects</div>
+          <div class="setting-sub">Crisp chimes on escape and feedback</div>
+        </div>
+        <button class="toggle on" id="toggle-sound" role="switch" aria-checked="true" aria-label="Toggle sound effects"></button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Vibration</div>
+          <div class="setting-sub">Subtle haptic tap on supported devices</div>
+        </div>
+        <button class="toggle on" id="toggle-vibrate" role="switch" aria-checked="true" aria-label="Toggle vibration"></button>
+      </div>
+
+      <div class="setting-row" style="flex-direction:column;align-items:stretch;">
+        <div>
+          <div class="setting-label">Animation speed</div>
+          <div class="setting-sub">Tune slide velocity for comfort or battery</div>
+        </div>
+        <div class="anim-seg" role="radiogroup" aria-label="Animation speed">
+          <button type="button" data-anim="normal" class="active">Normal</button>
+          <button type="button" data-anim="fast">Fast</button>
+          <button type="button" data-anim="reduced">Reduced</button>
+        </div>
+      </div>
+
+      <div class="modal-actions" style="margin-top:20px;">
+        <button class="btn-secondary" id="settings-restart-btn" style="display:none;">Restart current level</button>
+        <button class="btn-danger" id="settings-reset-btn">Reset all progress</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CONFIRM RESET MODAL ================= -->
+  <div class="modal-backdrop" id="modal-confirm-reset" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title" id="reset-title">Reset progress?</h3>
+      </div>
+      <p class="modal-body-text">
+        This clears all unlocked levels, completed stars, coins, daily streaks, and badges stored on this device. Settings are preserved.
+      </p>
+      <div class="modal-actions-row">
+        <button class="btn-secondary" id="reset-cancel-btn">Cancel</button>
+        <button class="btn-danger" id="reset-confirm-btn">Reset all</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= LEVEL COMPLETE MODAL ================= -->
+  <div class="modal-backdrop" id="modal-win" role="dialog" aria-modal="true" aria-labelledby="win-title">
+    <div class="modal-card" style="text-align:center;">
+      <div style="font-size:12.5px;font-weight:700;color:var(--success);" id="win-kicker">Level cleared</div>
+      <h3 class="modal-title" id="win-title" style="margin-top:4px;font-size:25px;">Level 1 Complete</h3>
+
+      <div class="win-stars" id="win-stars" aria-label="Stars earned"></div>
+
+      <div class="breakdown-list" id="win-breakdown"></div>
+
+      <div class="modal-actions">
+        <button class="btn-primary btn-accent" id="win-next-btn">Next Level</button>
+        <div class="modal-actions-row">
+          <button class="btn-secondary" id="win-replay-btn">Replay</button>
+          <button class="btn-secondary" id="win-map-btn">Level Map</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= OUT OF HEARTS MODAL ================= -->
+  <div class="modal-backdrop" id="modal-lose" role="dialog" aria-modal="true" aria-labelledby="lose-title">
+    <div class="modal-card" style="text-align:center;">
+      <div style="font-size:12.5px;font-weight:700;color:var(--danger);">No hearts left</div>
+      <h3 class="modal-title" id="lose-title" style="margin-top:4px;">Try a new order</h3>
+      <p class="modal-body-text" style="margin-top:8px;">
+        Look for arrows whose exit lane reaches the outer edge with nothing in front.
+      </p>
+      <div class="modal-actions">
+        <button class="btn-primary btn-accent" id="lose-refill-btn">Refill 3 Hearts · 40 coins</button>
+        <div class="modal-actions-row">
+          <button class="btn-secondary" id="lose-restart-btn">Restart</button>
+          <button class="btn-secondary" id="lose-map-btn">Level Map</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         1. CONSTANTS, DIFFICULTY TIERS & ACHIEVEMENTS
+         ===================================================================== */
+      const STORAGE_KEY = 'arrow_escape_v1';
+      const MAX_HEARTS = 3;
+      const HINT_COST = 50;
+      const REFILL_COST = 40;
+      const CELL_SIZE = 100;
+      const BOARD_PAD = 46;
+
+      const CHAPTERS = [
+        { id: 'beginner', label: 'Beginner', start: 1, end: 20, pageSize: 20 },
+        { id: 'easy',     label: 'Easy',     start: 21, end: 50, pageSize: 30 },
+        { id: 'normal',   label: 'Normal',   start: 51, end: 100, pageSize: 50 },
+        { id: 'medium',   label: 'Medium',   start: 101, end: 200, pageSize: 50 },
+        { id: 'hard',     label: 'Hard',     start: 201, end: 400, pageSize: 50 },
+        { id: 'expert',   label: 'Expert',   start: 401, end: 700, pageSize: 50 },
+        { id: 'master',   label: 'Master',   start: 701, end: 1000, pageSize: 50 },
+        { id: 'advanced', label: 'Advanced 1001+', start: 1001, end: 100000, pageSize: 50 }
+      ];
+
+      const LOGIN_REWARDS = [
+        { coins: 30, hints: 0 },
+        { coins: 45, hints: 0 },
+        { coins: 60, hints: 1 },
+        { coins: 80, hints: 0 },
+        { coins: 100, hints: 1 },
+        { coins: 125, hints: 0 },
+        { coins: 200, hints: 2 }
+      ];
+
+      const BADGES = [
+        { id: 'first_clear',  title: 'First Escape',     desc: 'Complete your first level',              target: 1,    stat: 'totalCompleted', coins: 40,  hints: 1 },
+        { id: 'clear_10',     title: 'Rising Solver',    desc: 'Complete 10 levels',                     target: 10,   stat: 'totalCompleted', coins: 75,  hints: 1 },
+        { id: 'clear_50',     title: 'Grid Tactician',   desc: 'Complete 50 levels',                     target: 50,   stat: 'totalCompleted', coins: 150, hints: 2 },
+        { id: 'clear_100',    title: 'Century Runner',   desc: 'Complete 100 levels',                    target: 100,  stat: 'totalCompleted', coins: 250, hints: 3 },
+        { id: 'clear_500',    title: 'Grandmaster',      desc: 'Complete 500 levels',                    target: 500,  stat: 'totalCompleted', coins: 500, hints: 5 },
+        { id: 'clear_1000',   title: 'Arrow Legend',     desc: 'Complete 1,000 levels',                  target: 1000, stat: 'totalCompleted', coins: 1000,hints: 8 },
+        { id: 'flawless_5',   title: 'Steady Hand',      desc: 'Win 5 levels in a row with 3 hearts',    target: 5,    stat: 'bestFlawless',   coins: 90,  hints: 1 },
+        { id: 'hintless_10',  title: 'Pure Logic',       desc: 'Clear 10 levels without using a hint',   target: 10,   stat: 'hintlessWins',   coins: 120, hints: 1 },
+        { id: 'modeb_10',     title: 'Pathfinder',       desc: 'Clear 10 Find the Free Path levels',     target: 10,   stat: 'modeBCompleted', coins: 120, hints: 2 },
+        { id: 'daily_3',      title: 'Daily Habit',      desc: 'Complete 3 daily challenges',            target: 3,    stat: 'dailyTotal',     coins: 100, hints: 1 },
+        { id: 'streak_7',     title: 'Weekly Streak',    desc: 'Reach a 7-day daily challenge streak',   target: 7,    stat: 'dailyBestStreak',coins: 250, hints: 2 },
+        { id: 'arrows_250',   title: 'Clean Sweep',      desc: 'Release 250 arrows off the board',       target: 250,  stat: 'totalArrows',    coins: 100, hints: 1 }
+      ];
+
+      const DIRS = [
+        { dr: -1, dc: 0, angle: -90 }, // UP
+        { dr: 0,  dc: 1, angle: 0 },   // RIGHT
+        { dr: 1,  dc: 0, angle: 90 },  // DOWN
+        { dr: 0,  dc: -1, angle: 180 } // LEFT
+      ];
+
+      function getLocalDateKey(dateObj) {
+        const d = dateObj || new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + day;
+      }
+
+      function shiftDateKey(dateKey, deltaDays) {
+        const parts = dateKey.split('-').map(Number);
+        const d = new Date(parts[0], parts[1] - 1, parts[2] + deltaDays);
+        return getLocalDateKey(d);
+      }
+
+      function getDifficultyInfo(level) {
+        if (level <= 20)   return { id: 'beginner', label: 'Beginner', start: 1, end: 20 };
+        if (level <= 50)   return { id: 'easy',     label: 'Easy',     start: 21, end: 50 };
+        if (level <= 100)  return { id: 'normal',   label: 'Normal',   start: 51, end: 100 };
+        if (level <= 200)  return { id: 'medium',   label: 'Medium',   start: 101, end: 200 };
+        if (level <= 400)  return { id: 'hard',     label: 'Hard',     start: 201, end: 400 };
+        if (level <= 700)  return { id: 'expert',   label: 'Expert',   start: 401, end: 700 };
+        if (level <= 1000) return { id: 'master',   label: 'Master',   start: 701, end: 1000 };
+        return { id: 'advanced', label: 'Advanced', start: 1001, end: 100000 };
+      }
+
+      function getGridParams(level, mode) {
+        let rows, cols, minLen, maxLen, turnProb, targetFill, tries;
+        if (level <= 5) {
+          rows = 4; cols = 4; minLen = 2; maxLen = 3; turnProb = 0.25; targetFill = 0.65; tries = 3;
+        } else if (level <= 12) {
+          rows = 5; cols = 5; minLen = 2; maxLen = 4; turnProb = 0.35; targetFill = 0.72; tries = 3;
+        } else if (level <= 20) {
+          rows = 5; cols = 5; minLen = 2; maxLen = 5; turnProb = 0.45; targetFill = 0.78; tries = 3;
+        } else if (level <= 50) {
+          const big = level >= 35;
+          rows = big ? 6 : 5; cols = big ? 6 : 5; minLen = 2; maxLen = big ? 5 : 4; turnProb = 0.48; targetFill = 0.80; tries = 3;
+        } else if (level <= 100) {
+          const big = level >= 75;
+          rows = big ? 7 : 6; cols = big ? 7 : 6; minLen = 2; maxLen = 6; turnProb = 0.54; targetFill = 0.82; tries = 3;
+        } else if (level <= 200) {
+          const big = level >= 150;
+          rows = big ? 8 : 7; cols = big ? 8 : 7; minLen = 2; maxLen = 6; turnProb = 0.58; targetFill = 0.84; tries = 3;
+        } else if (level <= 400) {
+          const big = level >= 300;
+          rows = big ? 9 : 8; cols = big ? 9 : 8; minLen = 2; maxLen = 7; turnProb = 0.62; targetFill = 0.85; tries = 3;
+        } else if (level <= 700) {
+          const big = level >= 550;
+          rows = big ? 10 : 9; cols = big ? 10 : 9; minLen = 2; maxLen = 7; turnProb = 0.66; targetFill = 0.86; tries = 2;
+        } else if (level <= 1000) {
+          const big = level >= 850;
+          rows = big ? 11 : 10; cols = big ? 11 : 10; minLen = 2; maxLen = 8; turnProb = 0.68; targetFill = 0.87; tries = 2;
+        } else {
+          // Unlimited procedural rotation across rich sizes (9x9 through 12x12)
+          const cycle = [9, 10, 11, 10, 12, 11];
+          const sz = cycle[(level - 1001) % cycle.length];
+          rows = sz; cols = sz; minLen = 2; maxLen = 8; turnProb = 0.66 + ((level % 15) * 0.01); targetFill = 0.87; tries = 2;
+        }
+
+        if (mode === 'findpath') {
+          // Slightly larger, bendier, and more interlocking right from early levels
+          if (level <= 3) { rows = 5; cols = 5; }
+          else if (rows < 12 && level % 3 === 0) { rows += 1; cols += 1; }
+          turnProb = Math.min(0.82, turnProb + 0.14);
+          maxLen = Math.min(9, maxLen + 1);
+          tries = Math.max(tries, 4);
+        }
+
+        return { rows, cols, minLen, maxLen, turnProb, targetFill, tries };
+      }
+
+      /* =====================================================================
+         2. PERSISTENT STATE (LocalStorage)
+         ===================================================================== */
+      function createDefaultState() {
+        return {
+          mode: 'classic',
+          highestUnlocked: { classic: 1, findpath: 1 },
+          currentLevel: { classic: 1, findpath: 1 },
+          completed: { classic: {}, findpath: {} }, // level -> best stars (1-3)
+          coins: 100,
+          hints: 5,
+          bestScore: 0,
+          totalArrows: 0,
+          hintlessWins: 0,
+          flawlessStreak: 0,
+          bestFlawless: 0,
+          daily: {
+            done: {}, // YYYY-MM-DD -> stars
+            streak: 0,
+            bestStreak: 0,
+            lastDate: null,
+            total: 0
+          },
+          loginBonus: {
+            lastClaim: null,
+            dayIndex: 0 // 0..6
+          },
+          claimedBadges: {},
+          settings: {
+            sound: true,
+            vibrate: true,
+            anim: 'normal' // normal | fast | reduced
+          }
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          const def = createDefaultState();
+          return {
+            mode: parsed.mode === 'findpath' ? 'findpath' : 'classic',
+            highestUnlocked: {
+              classic: Math.max(1, Number(parsed.highestUnlocked && parsed.highestUnlocked.classic) || 1),
+              findpath: Math.max(1, Number(parsed.highestUnlocked && parsed.highestUnlocked.findpath) || 1)
+            },
+            currentLevel: {
+              classic: Math.max(1, Number(parsed.currentLevel && parsed.currentLevel.classic) || 1),
+              findpath: Math.max(1, Number(parsed.currentLevel && parsed.currentLevel.findpath) || 1)
+            },
+            completed: {
+              classic: (parsed.completed && parsed.completed.classic) || {},
+              findpath: (parsed.completed && parsed.completed.findpath) || {}
+            },
+            coins: typeof parsed.coins === 'number' ? Math.max(0, parsed.coins) : def.coins,
+            hints: typeof parsed.hints === 'number' ? Math.max(0, parsed.hints) : def.hints,
+            bestScore: typeof parsed.bestScore === 'number' ? Math.max(0, parsed.bestScore) : 0,
+            totalArrows: Number(parsed.totalArrows) || 0,
+            hintlessWins: Number(parsed.hintlessWins) || 0,
+            flawlessStreak: Number(parsed.flawlessStreak) || 0,
+            bestFlawless: Number(parsed.bestFlawless) || 0,
+            daily: {
+              done: (parsed.daily && parsed.daily.done) || {},
+              streak: Number(parsed.daily && parsed.daily.streak) || 0,
+              bestStreak: Number(parsed.daily && parsed.daily.bestStreak) || 0,
+              lastDate: (parsed.daily && parsed.daily.lastDate) || null,
+              total: Number(parsed.daily && parsed.daily.total) || 0
+            },
+            loginBonus: {
+              lastClaim: (parsed.loginBonus && parsed.loginBonus.lastClaim) || null,
+              dayIndex: Number(parsed.loginBonus && parsed.loginBonus.dayIndex) || 0
+            },
+            claimedBadges: parsed.claimedBadges || {},
+            settings: {
+              sound: parsed.settings && typeof parsed.settings.sound === 'boolean' ? parsed.settings.sound : true,
+              vibrate: parsed.settings && typeof parsed.settings.vibrate === 'boolean' ? parsed.settings.vibrate : true,
+              anim: parsed.settings && ['normal', 'fast', 'reduced'].includes(parsed.settings.anim) ? parsed.settings.anim : 'normal'
+            }
+          };
+        } catch (e) {
+          return createDefaultState();
+        }
+      }
+
+      let state = loadState();
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Storage full or unavailable
+        }
+      }
+
+      function computeTotalStars() {
+        let total = 0;
+        for (const k in state.completed.classic) total += Number(state.completed.classic[k]) || 0;
+        for (const k in state.completed.findpath) total += Number(state.completed.findpath[k]) || 0;
+        for (const k in state.daily.done) total += Number(state.daily.done[k]) || 0;
+        return total;
+      }
+
+      function computeStatsSnapshot() {
+        const cCount = Object.keys(state.completed.classic).length;
+        const fCount = Object.keys(state.completed.findpath).length;
+        return {
+          totalCompleted: cCount + fCount,
+          modeBCompleted: fCount,
+          totalArrows: state.totalArrows,
+          hintlessWins: state.hintlessWins,
+          bestFlawless: state.bestFlawless,
+          dailyTotal: state.daily.total,
+          dailyBestStreak: state.daily.bestStreak
+        };
+      }
+
+      function getCurrentDailyStreak() {
+        const today = getLocalDateKey();
+        const yesterday = shiftDateKey(today, -1);
+        if (state.daily.lastDate === today || state.daily.lastDate === yesterday) {
+          return state.daily.streak;
+        }
+        return 0;
+      }
+
+      function hasClaimableLoginBonus() {
+        return state.loginBonus.lastClaim !== getLocalDateKey();
+      }
+
+      function countClaimableBadges() {
+        const stats = computeStatsSnapshot();
+        let n = 0;
+        for (const b of BADGES) {
+          if (!state.claimedBadges[b.id] && (stats[b.stat] || 0) >= b.target) n++;
+        }
+        return n;
+      }
+
+      /* =====================================================================
+         3. AUDIO & HAPTIC FEEDBACK (Web Audio API, 100% offline)
+         ===================================================================== */
+      let audioCtx = null;
+
+      function ensureAudio() {
+        if (!state.settings.sound) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, duration, type, gainVal, delay, slideTo) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const t = ctx.currentTime + (delay || 0);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, t + duration);
+        }
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(gainVal || 0.12, t + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + duration + 0.02);
+      }
+
+      const sfx = {
+        tap() {
+          playTone(420, 0.045, 'triangle', 0.04, 0, 320);
+        },
+        escape(chain) {
+          const base = 390 + Math.min(chain, 10) * 32;
+          playTone(base, 0.13, 'triangle', 0.11, 0, base * 1.48);
+          playTone(base * 1.5, 0.11, 'sine', 0.055, 0.04, base * 1.9);
+        },
+        blocked() {
+          playTone(155, 0.12, 'triangle', 0.14, 0, 95);
+          playTone(115, 0.10, 'sine', 0.09, 0.04, 82);
+        },
+        hint() {
+          playTone(660, 0.18, 'sine', 0.08, 0, 660);
+          playTone(990, 0.22, 'sine', 0.07, 0.07, 990);
+        },
+        reward() {
+          playTone(587.3, 0.14, 'triangle', 0.1, 0);
+          playTone(880, 0.16, 'triangle', 0.1, 0.07);
+          playTone(1174.6, 0.24, 'sine', 0.1, 0.14);
+        },
+        win() {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, idx) => {
+            playTone(n, 0.28, 'triangle', 0.095, idx * 0.075);
+          });
+        },
+        lose() {
+          playTone(330, 0.22, 'triangle', 0.1, 0, 270);
+          playTone(233, 0.34, 'triangle', 0.1, 0.14, 180);
+        }
+      };
+
+      function vibrate(pattern) {
+        if (!state.settings.vibrate) return;
+        if (navigator.vibrate) {
+          try { navigator.vibrate(pattern); } catch (e) {}
+        }
+      }
+
+      /* =====================================================================
+         4. DETERMINISTIC SEEDED PRNG & REVERSE-CONSTRUCTION SOLVER
+         ===================================================================== */
+      function hashString(str) {
+        let h = 2166136261 >>> 0;
+        for (let i = 0; i < str.length; i++) {
+          h ^= str.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return h >>> 0;
+      }
+
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function getHeadDir(cells) {
+        const len = cells.length;
+        const a = cells[len - 2];
+        const b = cells[len - 1];
+        return { dr: b[0] - a[0], dc: b[1] - a[1] };
+      }
+
+      function getDirAngle(dr, dc) {
+        if (dc === 1) return 0;
+        if (dr === 1) return 90;
+        if (dc === -1) return 180;
+        return -90;
+      }
+
+      function inBounds(r, c, rows, cols) {
+        return r >= 0 && r < rows && c >= 0 && c < cols;
+      }
+
+      // Check if an arrow's ray from head hits any cell in `occ` grid (ignoring arrow's own id if given)
+      function isRayClear(cells, rows, cols, occGrid, ignoreId) {
+        const head = cells[cells.length - 1];
+        const dir = getHeadDir(cells);
+        let r = head[0] + dir.dr;
+        let c = head[1] + dir.dc;
+        while (inBounds(r, c, rows, cols)) {
+          const val = occGrid[r][c];
+          if (val !== 0 && val !== ignoreId) return false;
+          r += dir.dr;
+          c += dir.dc;
+        }
+        return true;
+      }
+
+      // Check self-ray collision for a single candidate cell path
+      function isSelfRayClear(cells, rows, cols) {
+        const set = new Set();
+        for (let i = 0; i < cells.length; i++) {
+          set.add(cells[i][0] * cols + cells[i][1]);
+        }
+        const head = cells[cells.length - 1];
+        const dir = getHeadDir(cells);
+        let r = head[0] + dir.dr;
+        let c = head[1] + dir.dc;
+        while (inBounds(r, c, rows, cols)) {
+          if (set.has(r * cols + c)) return false;
+          r += dir.dr;
+          c += dir.dc;
+        }
+        return true;
+      }
+
+      // Forward simulation validator: verifies 100% solvability and computes puzzle depth metrics
+      function simulateSolve(rows, cols, arrows) {
+        const occ = Array.from({ length: rows }, () => new Int16Array(cols));
+        const alive = new Set();
+        for (const a of arrows) {
+          alive.add(a.id);
+          for (const cell of a.cells) {
+            if (occ[cell[0]][cell[1]] !== 0) {
+              return { solvable: false, order: [], initialFree: 0, waves: 0, blockedRatio: 0 };
+            }
+            occ[cell[0]][cell[1]] = a.id;
+          }
+        }
+
+        const order = [];
+        let initialFree = 0;
+        let waves = 0;
+
+        while (alive.size > 0) {
+          const freeNow = [];
+          for (const a of arrows) {
+            if (!alive.has(a.id)) continue;
+            if (isRayClear(a.cells, rows, cols, occ, a.id)) {
+              freeNow.push(a);
+            }
+          }
+          if (freeNow.length === 0) {
+            return { solvable: false, order, initialFree, waves, blockedRatio: 1 };
+          }
+          if (waves === 0) initialFree = freeNow.length;
+          waves++;
+          for (const a of freeNow) {
+            alive.delete(a.id);
+            order.push(a.id);
+            for (const cell of a.cells) {
+              occ[cell[0]][cell[1]] = 0;
+            }
+          }
+        }
+
+        const blockedRatio = arrows.length > 0 ? (arrows.length - initialFree) / arrows.length : 0;
+        return { solvable: true, order, initialFree, waves, blockedRatio };
+      }
+
+      // Reverse-construction generator candidate
+      function buildCandidatePuzzle(rows, cols, minLen, maxLen, turnProb, targetFill, mode, rng) {
+        const occ = Array.from({ length: rows }, () => new Int16Array(cols));
+        // rayWeight tracks how many already-placed arrows exit across cell (r, c)
+        const rayWeight = Array.from({ length: rows }, () => new Float32Array(cols));
+        const arrows = [];
+        let nextId = 1;
+        const totalCells = rows * cols;
+        let filled = 0;
+
+        function markArrowRay(cells, delta) {
+          const head = cells[cells.length - 1];
+          const dir = getHeadDir(cells);
+          let r = head[0] + dir.dr;
+          let c = head[1] + dir.dc;
+          while (inBounds(r, c, rows, cols)) {
+            rayWeight[r][c] += delta;
+            r += dir.dr;
+            c += dir.dc;
+          }
+        }
+
+        function isFreeCell(r, c, localSet) {
+          if (!inBounds(r, c, rows, cols)) return false;
+          if (occ[r][c] !== 0) return false;
+          if (localSet && localSet.has(r * cols + c)) return false;
+          return true;
+        }
+
+        // Grow a single arrow starting at (sr, sc)
+        function tryGrowFrom(sr, sc, preferBlock) {
+          const lenTarget = minLen + Math.floor(rng() * (maxLen - minLen + 1));
+          const path = [[sr, sc]];
+          const local = new Set([sr * cols + sc]);
+          let prevDir = null;
+
+          for (let step = 1; step < lenTarget; step++) {
+            const cur = path[path.length - 1];
+            const candidates = [];
+
+            for (let i = 0; i < 4; i++) {
+              const d = DIRS[i];
+              const nr = cur[0] + d.dr;
+              const nc = cur[1] + d.dc;
+              if (!isFreeCell(nr, nc, local)) continue;
+              const isTurn = prevDir !== null && (d.dr !== prevDir.dr || d.dc !== prevDir.dc);
+              let score = rng() * 1.1;
+              if (preferBlock && rayWeight[nr][nc] > 0) {
+                score += (mode === 'findpath' ? 3.8 : 2.3) + rayWeight[nr][nc] * 0.7;
+              }
+              if (prevDir !== null) {
+                score += isTurn ? (turnProb * 2.1) : ((1 - turnProb) * 2.1);
+              }
+              candidates.push({ nr, nc, d, score });
+            }
+
+            if (candidates.length === 0) break;
+            candidates.sort((a, b) => b.score - a.score);
+            const pick = candidates[0];
+            path.push([pick.nr, pick.nc]);
+            local.add(pick.nr * cols + pick.nc);
+            prevDir = pick.d;
+          }
+
+          if (path.length < 2) return null;
+
+          // Test both normal orientation and reversed orientation!
+          // Prefer whichever has a clear exit ray AND blocks more already-placed arrows.
+          const options = [path, path.slice().reverse()];
+          let best = null;
+          let bestScore = -Infinity;
+
+          for (const opt of options) {
+            if (!isSelfRayClear(opt, rows, cols)) continue;
+            if (!isRayClear(opt, rows, cols, occ, -1)) continue;
+            let blockScore = 0;
+            for (const cell of opt) {
+              if (rayWeight[cell[0]][cell[1]] > 0) blockScore += 1.5;
+            }
+            // Prefer longer paths and paths that block existing arrows
+            const s = blockScore * (mode === 'findpath' ? 2.4 : 1.4) + opt.length * 0.35 + rng() * 0.25;
+            if (s > bestScore) {
+              bestScore = s;
+              best = opt;
+            }
+          }
+
+          // Also check trimming head back by 1 if the final tip happened to block itself
+          if (!best && path.length >= 3) {
+            const trimmed = path.slice(0, path.length - 1);
+            if (isSelfRayClear(trimmed, rows, cols) && isRayClear(trimmed, rows, cols, occ, -1)) {
+              best = trimmed;
+            }
+          }
+
+          return best;
+        }
+
+        // Phase 1: Reverse construction prioritizing cells that intersect existing arrows' rays
+        const maxAttempts = totalCells * 4;
+        let fails = 0;
+        const maxFails = Math.max(45, totalCells * 2);
+
+        for (let attempt = 0; attempt < maxAttempts && fails < maxFails; attempt++) {
+          if (filled / totalCells >= targetFill) break;
+
+          // Collect empty cells; strongly prefer cells on existing exit rays after arrow #1
+          const empty = [];
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              if (occ[r][c] === 0) empty.push([r, c, rayWeight[r][c]]);
+            }
+          }
+          if (empty.length < 2) break;
+
+          let startCell;
+          if (arrows.length > 0 && rng() < (mode === 'findpath' ? 0.85 : 0.72)) {
+            const blocking = empty.filter(e => e[2] > 0);
+            if (blocking.length > 0) {
+              startCell = blocking[Math.floor(rng() * blocking.length)];
+            } else {
+              startCell = empty[Math.floor(rng() * empty.length)];
+            }
+          } else {
+            startCell = empty[Math.floor(rng() * empty.length)];
+          }
+
+          const cells = tryGrowFrom(startCell[0], startCell[1], arrows.length > 0);
+          if (!cells) {
+            fails++;
+            continue;
+          }
+
+          const id = nextId++;
+          for (const c of cells) occ[c[0]][c[1]] = id;
+          filled += cells.length;
+          markArrowRay(cells, 1);
+          arrows.push({ id, cells });
+          fails = 0;
+        }
+
+        // Phase 2: Tight 2-cell fill pass for any empty pockets that can safely exit
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (occ[r][c] !== 0) continue;
+            for (let i = 0; i < 4; i++) {
+              const d = DIRS[i];
+              const nr = r + d.dr;
+              const nc = c + d.dc;
+              if (!inBounds(nr, nc, rows, cols) || occ[nr][nc] !== 0) continue;
+              const cand = [[r, c], [nr, nc]];
+              const rev = [[nr, nc], [r, c]];
+              let chosen = null;
+              if (isSelfRayClear(cand, rows, cols) && isRayClear(cand, rows, cols, occ, -1)) {
+                chosen = cand;
+              } else if (isSelfRayClear(rev, rows, cols) && isRayClear(rev, rows, cols, occ, -1)) {
+                chosen = rev;
+              }
+              if (chosen) {
+                const id = nextId++;
+                occ[chosen[0][0]][chosen[0][1]] = id;
+                occ[chosen[1][0]][chosen[1][1]] = id;
+                filled += 2;
+                markArrowRay(chosen, 1);
+                arrows.push({ id, cells: chosen });
+                break;
+              }
+            }
+          }
+        }
+
+        // Assign clean normalized ids 1..N
+        for (let i = 0; i < arrows.length; i++) {
+          arrows[i].id = i + 1;
+        }
+
+        const sim = simulateSolve(rows, cols, arrows);
+        return { rows, cols, arrows, sim, fill: filled / totalCells };
+      }
+
+      // Crisp handcrafted starter warmups for Mode A Levels 1-3 (still validated by simulator!)
+      function getHandcraftedLevel(level, mode) {
+        if (mode !== 'classic') return null;
+        if (level === 1) {
+          const arrows = [
+            { id: 1, cells: [[0,0],[1,0]] },         // head (1,0) DOWN -> blocked by 2
+            { id: 2, cells: [[2,0],[2,1]] },         // head (2,1) RIGHT -> blocked by 3
+            { id: 3, cells: [[1,2],[2,2]] },         // head (2,2) DOWN -> FREE
+            { id: 4, cells: [[1,3],[0,3]] },         // head (0,3) UP -> FREE
+            { id: 5, cells: [[3,1],[3,0]] }          // head (3,0) LEFT -> FREE
+          ];
+          return { rows: 4, cols: 4, arrows, sim: simulateSolve(4, 4, arrows) };
+        }
+        if (level === 2) {
+          const arrows = [
+            { id: 1, cells: [[0,0],[0,1],[1,1]] },   // DOWN -> blocked by 2
+            { id: 2, cells: [[2,0],[2,1],[2,2]] },   // RIGHT -> blocked by 3
+            { id: 3, cells: [[0,3],[1,3],[2,3]] },   // DOWN -> blocked by 5
+            { id: 4, cells: [[3,0],[4,0],[4,1]] },   // RIGHT -> FREE
+            { id: 5, cells: [[3,4],[3,3],[3,2]] },   // LEFT -> blocked by 4
+            { id: 6, cells: [[1,4],[0,4]] },         // UP -> FREE
+            { id: 7, cells: [[4,3],[4,4]] }          // RIGHT -> FREE
+          ];
+          const sim = simulateSolve(5, 5, arrows);
+          if (sim.solvable) return { rows: 5, cols: 5, arrows, sim };
+        }
+        if (level === 3) {
+          const arrows = [
+            { id: 1, cells: [[0,2],[0,1],[0,0]] },   // LEFT -> FREE
+            { id: 2, cells: [[1,1],[1,2],[1,3]] },   // RIGHT -> blocked by 3
+            { id: 3, cells: [[0,4],[1,4],[2,4]] },   // DOWN -> blocked by 5
+            { id: 4, cells: [[2,0],[1,0]] },         // UP -> blocked by 1
+            { id: 5, cells: [[3,4],[3,3],[3,2]] },   // LEFT -> blocked by 6
+            { id: 6, cells: [[2,1],[3,1],[4,1]] },   // DOWN -> FREE
+            { id: 7, cells: [[4,2],[4,3],[4,4]] },   // RIGHT -> FREE
+            { id: 8, cells: [[2,2],[2,3]] }          // RIGHT -> blocked by 3
+          ];
+          const sim = simulateSolve(5, 5, arrows);
+          if (sim.solvable) return { rows: 5, cols: 5, arrows, sim };
+        }
+        return null;
+      }
+
+      // Public puzzle generator: deterministic, guaranteed solvable, non-trivial
+      function generatePuzzle(options) {
+        const mode = options.mode || 'classic';
+        const level = options.level || 1;
+        const customSeedStr = options.seedKey || null;
+
+        if (!customSeedStr) {
+          const handcrafted = getHandcraftedLevel(level, mode);
+          if (handcrafted) {
+            return {
+              rows: handcrafted.rows,
+              cols: handcrafted.cols,
+              arrows: handcrafted.arrows,
+              solution: handcrafted.sim.order,
+              waves: handcrafted.sim.waves,
+              initialFree: handcrafted.sim.initialFree,
+              difficulty: getDifficultyInfo(level).label
+            };
+          }
+        }
+
+        const params = customSeedStr
+          ? { rows: 7, cols: 7, minLen: 2, maxLen: 6, turnProb: 0.6, targetFill: 0.85, tries: 4 }
+          : getGridParams(level, mode);
+
+        const seedBase = customSeedStr
+          ? hashString('daily:' + customSeedStr)
+          : hashString('ae:' + mode + ':' + level);
+
+        let best = null;
+        let bestQuality = -Infinity;
+
+        for (let t = 0; t < params.tries; t++) {
+          const rng = mulberry32(seedBase + t * 7919);
+          const cand = buildCandidatePuzzle(
+            params.rows, params.cols,
+            params.minLen, params.maxLen,
+            params.turnProb, params.targetFill,
+            mode, rng
+          );
+          if (!cand.sim.solvable || cand.arrows.length < 4) continue;
+
+          // Score puzzle interestingness: high blocking ratio, deeper waves, fewer immediately open arrows
+          const nonTrivialBonus = cand.sim.initialFree < cand.arrows.length ? 30 : -50;
+          const waveScore = cand.sim.waves * (mode === 'findpath' ? 7 : 4.5);
+          const blockScore = cand.sim.blockedRatio * (mode === 'findpath' ? 40 : 25);
+          const freePenalty = cand.sim.initialFree * (mode === 'findpath' ? 3.2 : 1.2);
+          const quality = nonTrivialBonus + waveScore + blockScore + cand.fill * 18 - freePenalty;
+
+          if (quality > bestQuality) {
+            bestQuality = quality;
+            best = cand;
+          }
+        }
+
+        // Guaranteed safety fallback if ever needed
+        if (!best) {
+          const fallbackArrows = [
+            { id: 1, cells: [[0,0],[1,0]] },
+            { id: 2, cells: [[2,0],[2,1]] },
+            { id: 3, cells: [[1,2],[2,2]] },
+            { id: 4, cells: [[1,3],[0,3]] },
+            { id: 5, cells: [[3,1],[3,0]] }
+          ];
+          const sim = simulateSolve(4, 4, fallbackArrows);
+          best = { rows: 4, cols: 4, arrows: fallbackArrows, sim };
+        }
+
+        return {
+          rows: best.rows,
+          cols: best.cols,
+          arrows: best.arrows,
+          solution: best.sim.order,
+          waves: best.sim.waves,
+          initialFree: best.sim.initialFree,
+          difficulty: customSeedStr ? 'Challenge' : getDifficultyInfo(level).label
+        };
+      }
+
+      /* =====================================================================
+         5. SVG ARROW GEOMETRY & RENDERING HELPERS
+         ===================================================================== */
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+
+      function elSvg(tag, attrs) {
+        const el = document.createElementNS(SVG_NS, tag);
+        if (attrs) {
+          for (const k in attrs) {
+            el.setAttribute(k, String(attrs[k]));
+          }
+        }
+        return el;
+      }
+
+      function cellCenter(r, c) {
+        return {
+          x: BOARD_PAD + c * CELL_SIZE + CELL_SIZE / 2,
+          y: BOARD_PAD + r * CELL_SIZE + CELL_SIZE / 2
+        };
+      }
+
+      // Builds a smooth SVG path string with rounded 90-degree bends
+      function buildArrowPathD(cells, cornerR, extendDist) {
+        const pts = cells.map(c => cellCenter(c[0], c[1]));
+        const n = pts.length;
+        const r = Math.min(cornerR, CELL_SIZE * 0.42);
+        let d = `M ${pts[0].x} ${pts[0].y}`;
+
+        for (let i = 1; i < n - 1; i++) {
+          const prev = pts[i - 1];
+          const cur = pts[i];
+          const next = pts[i + 1];
+          const dx1 = Math.sign(cur.x - prev.x);
+          const dy1 = Math.sign(cur.y - prev.y);
+          const dx2 = Math.sign(next.x - cur.x);
+          const dy2 = Math.sign(next.y - cur.y);
+
+          if (dx1 !== dx2 || dy1 !== dy2) {
+            const pInX = cur.x - dx1 * r;
+            const pInY = cur.y - dy1 * r;
+            const pOutX = cur.x + dx2 * r;
+            const pOutY = cur.y + dy2 * r;
+            d += ` L ${pInX} ${pInY} Q ${cur.x} ${cur.y} ${pOutX} ${pOutY}`;
+          } else {
+            d += ` L ${cur.x} ${cur.y}`;
+          }
+        }
+
+        const last = pts[n - 1];
+        d += ` L ${last.x} ${last.y}`;
+
+        if (extendDist && extendDist > 0) {
+          const dir = getHeadDir(cells);
+          const ex = last.x + dir.dc * extendDist;
+          const ey = last.y + dir.dr * extendDist;
+          d += ` L ${ex} ${ey}`;
+        }
+        return d;
+      }
+
+      // Crisp solid rounded triangular arrowhead facing +X centered at (0,0)
+      function buildHeadPolygonD(scale) {
+        const s = scale;
+        const tipX = 24 * s;
+        const backX = -15 * s;
+        const halfW = 19 * s;
+        return `M ${tipX} 0 L ${backX} ${-halfW} Q ${backX - 4 * s} 0 ${backX} ${halfW} Z`;
+      }
+
+      /* =====================================================================
+         6. TOAST, NAVIGATION & UI HELPERS
+         ===================================================================== */
+      let toastTimer = null;
+      function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+      }
+
+      let currentScreen = 'home';
+
+      function showScreen(name) {
+        currentScreen = name;
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        const target = document.getElementById('screen-' + name);
+        if (target) target.classList.add('active');
+
+        if (name === 'home') renderHome();
+        if (name === 'levels') renderLevelsScreen();
+        if (name === 'daily') renderDailyScreen();
+        if (name === 'rewards') renderRewardsScreen();
+      }
+
+      function applyMotionPreference() {
+        document.body.classList.toggle('reduce-motion', state.settings.anim === 'reduced');
+      }
+
+      function openModal(id) {
+        document.getElementById(id).classList.add('open');
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.remove('open');
+      }
+
+      /* =====================================================================
+         7. HOME SCREEN & INTERACTIVE MINI PREVIEW
+         ===================================================================== */
+      let previewArrows = [];
+      let previewOcc = null;
+
+      function renderPreviewBoard() {
+        const svg = document.getElementById('preview-svg');
+        if (!svg) return;
+        svg.innerHTML = '';
+
+        const p = getHandcraftedLevel(1, 'classic');
+        const rows = p.rows, cols = p.cols;
+        const vw = BOARD_PAD * 2 + cols * CELL_SIZE;
+        const vh = BOARD_PAD * 2 + rows * CELL_SIZE;
+        svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+
+        // Subtle dots
+        const dotsG = elSvg('g');
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const pt = cellCenter(r, c);
+            dotsG.appendChild(elSvg('circle', { cx: pt.x, cy: pt.y, r: 7, fill: '#CBD5E1' }));
+          }
+        }
+        svg.appendChild(dotsG);
+
+        previewOcc = Array.from({ length: rows }, () => new Int16Array(cols));
+        previewArrows = p.arrows.map(a => ({ id: a.id, cells: a.cells, removed: false }));
+        for (const a of previewArrows) {
+          for (const cell of a.cells) previewOcc[cell[0]][cell[1]] = a.id;
+        }
+
+        const exitDist = Math.max(rows, cols) * CELL_SIZE + BOARD_PAD * 2 + 220;
+        const statusEl = document.getElementById('preview-status');
+        statusEl.textContent = 'Only arrows with a clear path escape.';
+
+        previewArrows.forEach(a => {
+          const g = elSvg('g', { class: 'arrow-group' });
+          const bodyD = buildArrowPathD(a.cells, 26, exitDist);
+          const body = elSvg('path', {
+            d: bodyD,
+            class: 'arrow-body',
+            'stroke-width': 24
+          });
+          const headPos = cellCenter(a.cells[a.cells.length - 1][0], a.cells[a.cells.length - 1][1]);
+          const dir = getHeadDir(a.cells);
+          const headG = elSvg('g', {
+            transform: `translate(${headPos.x},${headPos.y}) rotate(${getDirAngle(dir.dr, dir.dc)})`
+          });
+          const head = elSvg('path', { d: buildHeadPolygonD(1.15), class: 'arrow-head' });
+          headG.appendChild(head);
+
+          const hit = elSvg('path', {
+            d: buildArrowPathD(a.cells, 26, 0),
+            class: 'arrow-hit',
+            'stroke-width': 68
+          });
+
+          g.appendChild(body);
+          g.appendChild(headG);
+          g.appendChild(hit);
+          svg.appendChild(g);
+
+          // Exact body length dash setup
+          requestAnimationFrame(() => {
+            try {
+              const total = body.getTotalLength();
+              const bodyLen = Math.max(10, total - exitDist);
+              body.style.strokeDasharray = `${bodyLen} ${total + 120}`;
+              body.style.strokeDashoffset = '0';
+              a._bodyLen = bodyLen;
+              a._totalLen = total;
+            } catch (e) {}
+          });
+
+          g.addEventListener('click', () => {
+            if (a.removed) return;
+            const clear = isRayClear(a.cells, rows, cols, previewOcc, a.id);
+            if (!clear) {
+              sfx.blocked();
+              vibrate(30);
+              g.classList.add('blocked-flash');
+              statusEl.textContent = 'Blocked — clear the arrow in front first.';
+              const start = performance.now();
+              const dx = dir.dc * 14, dy = dir.dr * 14;
+              function bump(now) {
+                const t = Math.min(1, (now - start) / 240);
+                const wave = Math.sin(t * Math.PI);
+                g.setAttribute('transform', `translate(${dx * wave},${dy * wave})`);
+                if (t < 1) requestAnimationFrame(bump);
+                else {
+                  g.removeAttribute('transform');
+                  g.classList.remove('blocked-flash');
+                }
+              }
+              requestAnimationFrame(bump);
+              return;
+            }
+            a.removed = true;
+            g.classList.add('removing');
+            for (const cell of a.cells) previewOcc[cell[0]][cell[1]] = 0;
+            sfx.escape(1);
+            const left = previewArrows.filter(x => !x.removed).length;
+            statusEl.textContent = left === 0 ? 'Preview cleared — hit Play to start!' : `Nice! ${left} arrows left in preview.`;
+            const bodyLen = a._bodyLen || 120;
+            const totalDist = bodyLen + exitDist;
+            const t0 = performance.now();
+            function slide(now) {
+              const p = Math.min(1, (now - t0) / 360);
+              const e = p * p;
+              const off = e * totalDist;
+              body.style.strokeDashoffset = String(-off);
+              headG.setAttribute('transform', `translate(${headPos.x + dir.dc * off},${headPos.y + dir.dr * off}) rotate(${getDirAngle(dir.dr, dir.dc)})`);
+              if (p < 1) requestAnimationFrame(slide);
+              else g.remove();
+            }
+            requestAnimationFrame(slide);
+          });
+        });
+      }
+
+      function renderHome() {
+        const mode = state.mode;
+        const otherMode = mode === 'classic' ? 'findpath' : 'classic';
+        const stats = computeStatsSnapshot();
+
+        document.getElementById('stat-cleared').textContent = stats.totalCompleted.toLocaleString();
+        document.getElementById('stat-stars').textContent = computeTotalStars().toLocaleString();
+        document.getElementById('stat-coins').textContent = state.coins.toLocaleString();
+        document.getElementById('stat-best').textContent = state.bestScore.toLocaleString();
+
+        document.getElementById('mode-btn-classic').classList.toggle('active', mode === 'classic');
+        document.getElementById('mode-btn-classic').setAttribute('aria-selected', String(mode === 'classic'));
+        document.getElementById('mode-btn-findpath').classList.toggle('active', mode === 'findpath');
+        document.getElementById('mode-btn-findpath').setAttribute('aria-selected', String(mode === 'findpath'));
+
+        document.getElementById('mode-desc').textContent = mode === 'classic'
+          ? 'Clear every arrow by tapping those with an unobstructed exit path.'
+          : 'Interlocking chains with fewer open arrows. Plan your escape sequence carefully.';
+
+        const playLvl = Math.min(state.currentLevel[mode], state.highestUnlocked[mode]);
+        const tier = getDifficultyInfo(playLvl);
+        const gridP = getGridParams(playLvl, mode);
+        document.getElementById('home-play-label').textContent = (stats.totalCompleted > 0 || playLvl > 1)
+          ? `Continue Level ${playLvl}`
+          : `Play Level ${playLvl}`;
+        document.getElementById('home-meta-tier').textContent = tier.label;
+        document.getElementById('home-meta-grid').textContent = `${gridP.rows}×${gridP.cols} grid`;
+        document.getElementById('home-meta-hints').textContent = `${state.hints} free hint${state.hints === 1 ? '' : 's'}`;
+
+        document.getElementById('tile-levels-prog').textContent = `${state.highestUnlocked[mode]}/1000+`;
+
+        const todayKey = getLocalDateKey();
+        const dailyDone = !!state.daily.done[todayKey];
+        const streak = getCurrentDailyStreak();
+        document.getElementById('tile-daily-sub').textContent = `${dailyDone ? 'Done today' : 'Ready'} · Streak ${streak}`;
+        document.getElementById('daily-alert-dot').style.display = dailyDone ? 'none' : 'block';
+
+        const claimable = countClaimableBadges() + (hasClaimableLoginBonus() ? 1 : 0);
+        document.getElementById('rewards-alert-dot').style.display = claimable > 0 ? 'block' : 'none';
+        document.getElementById('tile-rewards-sub').textContent = claimable > 0
+          ? `${claimable} reward${claimable === 1 ? '' : 's'} ready`
+          : `Daily bonus & ${BADGES.length} badges`;
+
+        document.getElementById('tile-other-title').textContent = otherMode === 'findpath' ? 'Find the Free Path' : 'Clear the Board';
+        document.getElementById('tile-other-lvl').textContent = `Lv. ${state.highestUnlocked[otherMode]}`;
+
+        renderPreviewBoard();
+      }
+
+      /* =====================================================================
+         8. LEVEL SELECTION SCREEN (Paginated for 10,000+ Levels)
+         ===================================================================== */
+      let mapChapterId = 'beginner';
+      let mapPage = 0;
+
+      function syncMapToLevel(lvl) {
+        const info = getDifficultyInfo(lvl);
+        mapChapterId = info.id;
+        const ch = CHAPTERS.find(c => c.id === mapChapterId);
+        mapPage = Math.floor((lvl - ch.start) / ch.pageSize);
+      }
+
+      function renderStarSvg(filled, size) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${filled ? '#F59E0B' : '#DCE3ED'}" aria-hidden="true"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>`;
+      }
+
+      function renderLevelsScreen() {
+        const mode = state.mode;
+        document.getElementById('lvl-mode-classic').classList.toggle('active', mode === 'classic');
+        document.getElementById('lvl-mode-findpath').classList.toggle('active', mode === 'findpath');
+
+        const highest = state.highestUnlocked[mode];
+        const compMap = state.completed[mode];
+        const compCount = Object.keys(compMap).length;
+        let modeStars = 0;
+        for (const k in compMap) modeStars += Number(compMap[k]) || 0;
+
+        document.getElementById('levels-prog-text').textContent = `${compCount.toLocaleString()} completed · Unlocked to ${highest.toLocaleString()}`;
+        document.getElementById('levels-stars-text').textContent = `${modeStars.toLocaleString()} stars`;
+        document.getElementById('levels-prog-bar').style.width = `${Math.min(100, (compCount / 1000) * 100)}%`;
+
+        const strip = document.getElementById('chapter-strip');
+        strip.innerHTML = '';
+        CHAPTERS.forEach(ch => {
+          const btn = document.createElement('button');
+          btn.className = 'chapter-btn' + (ch.id === mapChapterId ? ' active' : '');
+          btn.textContent = ch.label;
+          btn.addEventListener('click', () => {
+            sfx.tap();
+            mapChapterId = ch.id;
+            mapPage = 0;
+            renderLevelsScreen();
+          });
+          strip.appendChild(btn);
+        });
+
+        const ch = CHAPTERS.find(c => c.id === mapChapterId) || CHAPTERS[0];
+        const startLvl = ch.start + mapPage * ch.pageSize;
+        const endLvl = Math.min(ch.end, startLvl + ch.pageSize - 1);
+
+        document.getElementById('page-info').textContent = `${startLvl.toLocaleString()}–${endLvl.toLocaleString()}`;
+        document.getElementById('page-prev-btn').disabled = mapPage <= 0;
+        document.getElementById('page-next-btn').disabled = endLvl >= ch.end;
+
+        const grid = document.getElementById('levels-grid');
+        grid.innerHTML = '';
+        const frag = document.createDocumentFragment();
+
+        for (let lvl = startLvl; lvl <= endLvl; lvl++) {
+          const btn = document.createElement('button');
+          const stars = Number(compMap[lvl]) || 0;
+          const isUnlocked = lvl <= highest;
+          const isCurrent = lvl === highest;
+
+          let cls = 'level-cell ';
+          if (isCurrent) cls += 'current unlocked';
+          else if (stars > 0) cls += 'completed unlocked';
+          else if (isUnlocked) cls += 'unlocked';
+          else cls += 'locked';
+
+          btn.className = cls;
+          btn.setAttribute('aria-label', isUnlocked ? `Level ${lvl}${stars ? `, ${stars} stars` : ''}` : `Level ${lvl}, locked`);
+
+          if (isUnlocked) {
+            let starsHtml = '';
+            if (stars > 0) {
+              starsHtml = `<div class="level-stars">${renderStarSvg(stars >= 1, 10)}${renderStarSvg(stars >= 2, 10)}${renderStarSvg(stars >= 3, 10)}</div>`;
+            }
+            btn.innerHTML = `<span class="level-num tabular">${lvl}</span>${starsHtml}`;
+            btn.addEventListener('click', () => {
+              sfx.tap();
+              startLevel(mode, lvl, false);
+            });
+          } else {
+            btn.innerHTML = `<span class="level-num tabular">${lvl}</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+            btn.addEventListener('click', () => {
+              sfx.blocked();
+              showToast(`Clear Level ${highest} to unlock more`);
+            });
+          }
+          frag.appendChild(btn);
+        }
+        grid.appendChild(frag);
+      }
+
+      /* =====================================================================
+         9. DAILY CHALLENGE & REWARDS SCREENS
+         ===================================================================== */
+      function renderDailyScreen() {
+        const today = getLocalDateKey();
+        const puzzle = generatePuzzle({ mode: 'classic', seedKey: today });
+        const doneStars = Number(state.daily.done[today]) || 0;
+        const streak = getCurrentDailyStreak();
+
+        const niceDate = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+        document.getElementById('daily-date-label').textContent = niceDate;
+        document.getElementById('daily-status-title').textContent = doneStars > 0 ? 'Challenge completed' : 'Today\'s puzzle';
+        document.getElementById('daily-diff-lbl').textContent = 'Medium–Hard';
+        document.getElementById('daily-grid-lbl').textContent = `${puzzle.rows}×${puzzle.cols} grid`;
+        document.getElementById('daily-arrows-lbl').textContent = `${puzzle.arrows.length} arrows`;
+        document.getElementById('daily-coins-top').textContent = `${state.coins.toLocaleString()} coins`;
+        document.getElementById('daily-play-btn').textContent = doneStars > 0 ? 'Replay Today\'s Challenge' : 'Play Today\'s Challenge';
+
+        document.getElementById('daily-streak-num').textContent = `${streak} day${streak === 1 ? '' : 's'}`;
+        document.getElementById('daily-streak-best').textContent = `Best streak: ${state.daily.bestStreak} · Total solved: ${state.daily.total}`;
+
+        const sg = document.getElementById('daily-streak-grid');
+        sg.innerHTML = '';
+        for (let i = -6; i <= 0; i++) {
+          const dk = shiftDateKey(today, i);
+          const parts = dk.split('-').map(Number);
+          const dObj = new Date(parts[0], parts[1] - 1, parts[2]);
+          const dayShort = dObj.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2);
+          const isDone = !!state.daily.done[dk];
+          const isToday = i === 0;
+          const cell = document.createElement('div');
+          cell.className = 'streak-day' + (isDone ? ' done' : '') + (isToday ? ' today' : '');
+          cell.innerHTML = `<span>${dayShort}</span><span class="streak-circle">${isDone ? '✓' : parts[2]}</span>`;
+          sg.appendChild(cell);
+        }
+      }
+
+      function renderRewardsScreen() {
+        document.getElementById('rewards-coins-top').textContent = `${state.coins.toLocaleString()} coins`;
+        const canClaim = hasClaimableLoginBonus();
+        const idx = state.loginBonus.dayIndex % 7;
+        document.getElementById('login-cycle-lbl').textContent = `Day ${idx + 1} / 7`;
+        document.getElementById('login-bonus-sub').textContent = canClaim
+          ? 'Your daily reward is ready to collect.'
+          : 'Come back tomorrow for the next day bonus.';
+
+        const lg = document.getElementById('login-days-grid');
+        lg.innerHTML = '';
+        LOGIN_REWARDS.forEach((r, i) => {
+          const box = document.createElement('div');
+          let cls = 'login-day-box';
+          if (i < idx) cls += ' claimed';
+          else if (i === idx && canClaim) cls += ' ready';
+          else if (i === idx && !canClaim) cls += ' claimed';
+          box.className = cls;
+          const extra = r.hints ? ` +${r.hints}h` : '';
+          box.innerHTML = `<span class="login-day-num">Day ${i + 1}</span><span class="login-day-val tabular">+${r.coins}${extra}</span>`;
+          lg.appendChild(box);
+        });
+
+        const claimBtn = document.getElementById('claim-login-btn');
+        claimBtn.disabled = !canClaim;
+        claimBtn.textContent = canClaim
+          ? `Claim +${LOGIN_REWARDS[idx].coins} coins${LOGIN_REWARDS[idx].hints ? ` & +${LOGIN_REWARDS[idx].hints} hint` : ''}`
+          : 'Claimed today';
+        claimBtn.style.opacity = canClaim ? '1' : '0.55';
+
+        const stats = computeStatsSnapshot();
+        const list = document.getElementById('badge-list');
+        list.innerHTML = '';
+        let claimedTotal = 0;
+
+        BADGES.forEach(b => {
+          const prog = Math.min(b.target, stats[b.stat] || 0);
+          const unlocked = prog >= b.target;
+          const claimed = !!state.claimedBadges[b.id];
+          if (claimed) claimedTotal++;
+
+          const card = document.createElement('div');
+          card.className = 'badge-card';
+          const pct = Math.round((prog / b.target) * 100);
+          card.innerHTML = `
+            <div class="badge-head">
+              <div>
+                <div class="badge-title">${b.title}</div>
+                <div class="badge-desc">${b.desc}</div>
+              </div>
+              <div class="badge-reward tabular">+${b.coins}c · +${b.hints}h</div>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${unlocked ? 'var(--success)' : 'var(--navy)'}"></div></div>
+            <div class="badge-foot">
+              <span class="tabular" style="font-size:12px;color:var(--ink-muted);font-weight:600;">${prog} / ${b.target}</span>
+              <button class="badge-claim-btn" ${(!unlocked || claimed) ? 'disabled' : ''}>${claimed ? 'Claimed' : unlocked ? 'Claim' : 'Locked'}</button>
+            </div>
+          `;
+          const btn = card.querySelector('.badge-claim-btn');
+          if (!unlocked) {
+            btn.style.background = 'var(--surface-muted)';
+            btn.style.color = 'var(--ink-subtle)';
+          } else if (!claimed) {
+            btn.addEventListener('click', () => {
+              state.claimedBadges[b.id] = true;
+              state.coins += b.coins;
+              state.hints += b.hints;
+              saveState();
+              sfx.reward();
+              vibrate([18, 30, 18]);
+              showToast(`Unlocked ${b.title}! +${b.coins} coins, +${b.hints} hint`);
+              renderRewardsScreen();
+            });
+          }
+          list.appendChild(card);
+        });
+
+        document.getElementById('badges-summary-lbl').textContent = `${claimedTotal} / ${BADGES.length} claimed`;
+      }
+
+      /* =====================================================================
+         10. ACTIVE GAMEPLAY ENGINE
+         ===================================================================== */
+      let game = null; // active level session
+      let activeRAF = new Set();
+
+      function cancelAllAnimations() {
+        for (const id of activeRAF) cancelAnimationFrame(id);
+        activeRAF.clear();
+      }
+
+      function scheduleRAF(cb) {
+        let id = 0;
+        const wrapped = (now) => {
+          activeRAF.delete(id);
+          cb(now);
+        };
+        id = requestAnimationFrame(wrapped);
+        activeRAF.add(id);
+        return id;
+      }
+
+      function startLevel(mode, level, isDaily) {
+        cancelAllAnimations();
+        const todayKey = getLocalDateKey();
+        const puzzle = isDaily
+          ? generatePuzzle({ mode: 'classic', seedKey: todayKey })
+          : generatePuzzle({ mode, level });
+
+        const occ = Array.from({ length: puzzle.rows }, () => new Int16Array(puzzle.cols));
+        const arrows = puzzle.arrows.map(a => ({
+          id: a.id,
+          cells: a.cells,
+          removed: false,
+          removing: false,
+          _bodyLen: 0,
+          _el: null,
+          _bodyEl: null,
+          _headG: null
+        }));
+        for (const a of arrows) {
+          for (const c of a.cells) occ[c[0]][c[1]] = a.id;
+        }
+
+        if (!isDaily) {
+          state.mode = mode;
+          state.currentLevel[mode] = level;
+          saveState();
+        }
+
+        game = {
+          mode: isDaily ? 'classic' : mode,
+          level,
+          isDaily: !!isDaily,
+          dailyKey: isDaily ? todayKey : null,
+          rows: puzzle.rows,
+          cols: puzzle.cols,
+          difficulty: puzzle.difficulty,
+          solution: puzzle.solution,
+          arrows,
+          occ,
+          hearts: MAX_HEARTS,
+          score: 0,
+          chain: 0,
+          maxChain: 0,
+          hintsUsed: 0,
+          mistakes: 0,
+          hintArrowId: null,
+          hintRayEl: null,
+          finished: false
+        };
+
+        document.getElementById('fx-layer').innerHTML = '';
+        showScreen('game');
+        renderGameBoard();
+        updateGameHUD();
+      }
+
+      function countOpenArrows() {
+        let n = 0;
+        for (const a of game.arrows) {
+          if (a.removed || a.removing) continue;
+          if (isRayClear(a.cells, game.rows, game.cols, game.occ, a.id)) n++;
+        }
+        return n;
+      }
+
+      function findBlockingCell(arrow) {
+        const head = arrow.cells[arrow.cells.length - 1];
+        const dir = getHeadDir(arrow.cells);
+        let r = head[0] + dir.dr;
+        let c = head[1] + dir.dc;
+        while (inBounds(r, c, game.rows, game.cols)) {
+          const val = game.occ[r][c];
+          if (val !== 0 && val !== arrow.id) {
+            return { r, c, blockerId: val };
+          }
+          r += dir.dr;
+          c += dir.dc;
+        }
+        return null;
+      }
+
+      function updateGameHUD() {
+        if (!game) return;
+        const remaining = game.arrows.filter(a => !a.removed && !a.removing).length;
+        const modeTitle = game.isDaily ? 'Daily Challenge' : (game.mode === 'findpath' ? 'Find the Free Path' : 'Clear the Board');
+        document.getElementById('game-level-title').textContent = game.isDaily ? `Daily · ${game.dailyKey}` : `Level ${game.level}`;
+        document.getElementById('game-level-sub').textContent = `${game.difficulty} · ${modeTitle}`;
+        document.getElementById('game-score').textContent = game.score.toLocaleString();
+
+        const heartsRow = document.getElementById('hearts-row');
+        heartsRow.innerHTML = '';
+        for (let i = 0; i < MAX_HEARTS; i++) {
+          const filled = i < game.hearts;
+          const svg = elSvg('svg', {
+            viewBox: '0 0 24 24',
+            class: 'heart-icon' + (filled ? '' : ' lost'),
+            'aria-hidden': 'true'
+          });
+          svg.appendChild(elSvg('path', {
+            d: 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z',
+            fill: filled ? '#DC2626' : '#CBD5E1'
+          }));
+          heartsRow.appendChild(svg);
+        }
+
+        document.getElementById('meta-remaining').textContent = `${remaining}/${game.arrows.length}`;
+        document.getElementById('meta-grid-size').textContent = `${game.rows}×${game.cols}`;
+        document.getElementById('meta-coins').textContent = state.coins.toLocaleString();
+
+        const isFind = game.mode === 'findpath' && !game.isDaily;
+        document.getElementById('meta-free-sep').style.display = isFind ? '' : 'none';
+        document.getElementById('meta-free-wrap').style.display = isFind ? '' : 'none';
+        document.getElementById('meta-chain-sep').style.display = game.chain >= 2 ? '' : 'none';
+        document.getElementById('meta-chain-wrap').style.display = game.chain >= 2 ? '' : 'none';
+        if (isFind) {
+          document.getElementById('meta-free-count').textContent = String(countOpenArrows());
+        }
+        if (game.chain >= 2) {
+          document.getElementById('meta-chain').textContent = `×${Math.min(5, 1 + Math.floor(game.chain / 2))}`;
+        }
+
+        const hintLbl = document.getElementById('hint-count-lbl');
+        if (state.hints > 0) {
+          hintLbl.textContent = String(state.hints);
+        } else {
+          hintLbl.textContent = `${HINT_COST}c`;
+        }
+      }
+
+      function renderGameBoard() {
+        const svg = document.getElementById('game-svg');
+        svg.innerHTML = '';
+
+        const vw = BOARD_PAD * 2 + game.cols * CELL_SIZE;
+        const vh = BOARD_PAD * 2 + game.rows * CELL_SIZE;
+        svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+
+        // Adjust thickness gracefully for larger grids so whitespace stays crisp
+        const densityScale = game.cols >= 10 ? 0.9 : game.cols >= 8 ? 0.95 : 1.0;
+        const strokeW = Math.round(24 * densityScale);
+        const cornerR = Math.round(26 * densityScale);
+        const headScale = 1.12 * densityScale;
+        const hitW = Math.min(82, Math.round(CELL_SIZE * 0.78));
+        const dotR = game.cols >= 10 ? 5.5 : 6.8;
+
+        // Layer 1: Dotted grid
+        const dotLayer = elSvg('g', { id: 'dot-layer' });
+        for (let r = 0; r < game.rows; r++) {
+          for (let c = 0; c < game.cols; c++) {
+            const pt = cellCenter(r, c);
+            dotLayer.appendChild(elSvg('circle', { cx: pt.x, cy: pt.y, r: dotR, fill: '#CBD5E1' }));
+          }
+        }
+        svg.appendChild(dotLayer);
+
+        // Layer 2: Hint ray / blocker rings
+        const fxSvgLayer = elSvg('g', { id: 'svg-fx-layer' });
+        svg.appendChild(fxSvgLayer);
+
+        // Layer 3: Arrows
+        const arrowLayer = elSvg('g', { id: 'arrow-layer' });
+        svg.appendChild(arrowLayer);
+
+        const exitDist = Math.max(game.rows, game.cols) * CELL_SIZE + BOARD_PAD * 2 + 260;
+
+        game.arrows.forEach(a => {
+          const g = elSvg('g', { class: 'arrow-group', 'data-id': String(a.id) });
+          const bodyD = buildArrowPathD(a.cells, cornerR, exitDist);
+          const body = elSvg('path', {
+            d: bodyD,
+            class: 'arrow-body',
+            'stroke-width': strokeW
+          });
+
+          const headCell = a.cells[a.cells.length - 1];
+          const headPos = cellCenter(headCell[0], headCell[1]);
+          const dir = getHeadDir(a.cells);
+          const angle = getDirAngle(dir.dr, dir.dc);
+
+          const headG = elSvg('g', {
+            transform: `translate(${headPos.x},${headPos.y}) rotate(${angle})`
+          });
+          const head = elSvg('path', {
+            d: buildHeadPolygonD(headScale),
+            class: 'arrow-head'
+          });
+          headG.appendChild(head);
+
+          const hit = elSvg('path', {
+            d: buildArrowPathD(a.cells, cornerR, 0),
+            class: 'arrow-hit',
+            'stroke-width': hitW
+          });
+
+          g.appendChild(body);
+          g.appendChild(headG);
+          g.appendChild(hit);
+          arrowLayer.appendChild(g);
+
+          a._el = g;
+          a._bodyEl = body;
+          a._headG = headG;
+          a._headPos = headPos;
+          a._dir = dir;
+          a._angle = angle;
+          a._exitDist = exitDist;
+
+          // Measure exact curved body length synchronously
+          try {
+            const total = body.getTotalLength();
+            const bodyLen = Math.max(10, total - exitDist);
+            body.style.strokeDasharray = `${bodyLen} ${total + 120}`;
+            body.style.strokeDashoffset = '0';
+            a._bodyLen = bodyLen;
+            a._totalLen = total;
+          } catch (e) {
+            a._bodyLen = (a.cells.length - 1) * CELL_SIZE;
+          }
+
+          g.addEventListener('pointerdown', (ev) => {
+            ev.preventDefault();
+            handleArrowTap(a);
+          });
+        });
+      }
+
+      function clearHintVisual() {
+        if (!game) return;
+        if (game.hintArrowId !== null) {
+          const prev = game.arrows.find(x => x.id === game.hintArrowId);
+          if (prev && prev._el) prev._el.classList.remove('hinted');
+          game.hintArrowId = null;
+        }
+        if (game.hintRayEl) {
+          game.hintRayEl.remove();
+          game.hintRayEl = null;
+        }
+      }
+
+      function spawnFloatText(cell, text, cls) {
+        if (state.settings.anim === 'reduced') return;
+        const fx = document.getElementById('fx-layer');
+        const rect = document.getElementById('board-frame').getBoundingClientRect();
+        const vw = BOARD_PAD * 2 + game.cols * CELL_SIZE;
+        const vh = BOARD_PAD * 2 + game.rows * CELL_SIZE;
+        const pt = cellCenter(cell[0], cell[1]);
+        const px = (pt.x / vw) * rect.width;
+        const py = (pt.y / vh) * rect.height;
+
+        const el = document.createElement('div');
+        el.className = 'float-pop' + (cls ? ' ' + cls : '');
+        el.textContent = text;
+        el.style.left = px + 'px';
+        el.style.top = py + 'px';
+        fx.appendChild(el);
+        setTimeout(() => el.remove(), 750);
+      }
+
+      function spawnWinConfetti() {
+        if (state.settings.anim === 'reduced') return;
+        const fx = document.getElementById('fx-layer');
+        const colors = ['#0E2342', '#2563EB', '#0F9D6D', '#F59E0B', '#60A5FA'];
+        const count = 28;
+        for (let i = 0; i < count; i++) {
+          const p = document.createElement('div');
+          p.className = 'particle';
+          p.style.left = '50%';
+          p.style.top = '45%';
+          p.style.background = colors[i % colors.length];
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const dist = 70 + Math.random() * 140;
+          p.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+          p.style.setProperty('--dy', `${Math.sin(angle) * dist - 20}px`);
+          p.style.setProperty('--rot', `${(Math.random() - 0.5) * 520}deg`);
+          fx.appendChild(p);
+          setTimeout(() => p.remove(), 820);
+        }
+      }
+
+      function handleArrowTap(arrow) {
+        if (!game || game.finished || arrow.removed || arrow.removing) return;
+
+        const blocker = findBlockingCell(arrow);
+        if (blocker) {
+          // Blocked arrow feedback!
+          game.mistakes++;
+          game.chain = 0;
+          game.hearts = Math.max(0, game.hearts - 1);
+          sfx.blocked();
+          vibrate([35, 30, 35]);
+
+          const board = document.getElementById('board-frame');
+          board.classList.remove('shake');
+          void board.offsetWidth;
+          board.classList.add('shake');
+
+          arrow._el.classList.add('blocked-flash');
+
+          // Show brief crimson ring at blocking cell
+          const svgFx = document.getElementById('svg-fx-layer');
+          const bPt = cellCenter(blocker.r, blocker.c);
+          const ring = elSvg('circle', {
+            cx: bPt.x, cy: bPt.y, r: CELL_SIZE * 0.34,
+            class: 'blocker-ring'
+          });
+          ring.style.transformOrigin = `${bPt.x}px ${bPt.y}px`;
+          svgFx.appendChild(ring);
+          setTimeout(() => ring.remove(), 480);
+
+          spawnFloatText(arrow.cells[arrow.cells.length - 1], 'Blocked', 'bad');
+
+          // Bump forward toward blocker and bounce back
+          const bumpDist = Math.min(20, CELL_SIZE * 0.2);
+          const dx = arrow._dir.dc * bumpDist;
+          const dy = arrow._dir.dr * bumpDist;
+          const t0 = performance.now();
+          function bump(now) {
+            const p = Math.min(1, (now - t0) / 230);
+            const wave = Math.sin(p * Math.PI);
+            if (arrow._el) arrow._el.setAttribute('transform', `translate(${dx * wave},${dy * wave})`);
+            if (p < 1) scheduleRAF(bump);
+            else if (arrow._el) {
+              arrow._el.removeAttribute('transform');
+              arrow._el.classList.remove('blocked-flash');
+            }
+          }
+          scheduleRAF(bump);
+
+          updateGameHUD();
+
+          // Animate lost heart bump
+          const hearts = document.querySelectorAll('#hearts-row .heart-icon');
+          if (hearts[game.hearts]) hearts[game.hearts].classList.add('bump');
+
+          if (game.hearts <= 0) {
+            game.finished = true;
+            setTimeout(() => {
+              sfx.lose();
+              const refillBtn = document.getElementById('lose-refill-btn');
+              refillBtn.disabled = state.coins < REFILL_COST;
+              refillBtn.style.opacity = state.coins < REFILL_COST ? '0.5' : '1';
+              openModal('modal-lose');
+            }, 340);
+          }
+          return;
+        }
+
+        // CLEAR! Release arrow immediately from collision grid so rapid tapping works seamlessly
+        if (game.hintArrowId === arrow.id) {
+          clearHintVisual();
+        }
+        arrow.removing = true;
+        arrow._el.classList.add('removing');
+        for (const c of arrow.cells) game.occ[c[0]][c[1]] = 0;
+
+        game.chain++;
+        if (game.chain > game.maxChain) game.maxChain = game.chain;
+        const mult = Math.min(5, 1 + Math.floor(game.chain / 2));
+        const pts = (game.mode === 'findpath' ? 60 : 50) * mult;
+        game.score += pts;
+
+        sfx.escape(game.chain);
+        vibrate(14);
+        spawnFloatText(arrow.cells[arrow.cells.length - 1], mult > 1 ? `+${pts} ×${mult}` : `+${pts}`, mult >= 3 ? 'bonus' : '');
+
+        // Smooth ribbon-slide escape animation around every 90-degree corner
+        const duration = state.settings.anim === 'fast' ? 210 : state.settings.anim === 'reduced' ? 90 : 370;
+        const totalDist = arrow._bodyLen + arrow._exitDist;
+        const t0 = performance.now();
+        const isLast = game.arrows.every(a => a.removed || a.removing);
+
+        function slide(now) {
+          const p = Math.min(1, (now - t0) / duration);
+          const eased = p * p; // Crisp accelerating glide off the board
+          const off = eased * totalDist;
+          arrow._bodyEl.style.strokeDashoffset = String(-off);
+          arrow._headG.setAttribute(
+            'transform',
+            `translate(${arrow._headPos.x + arrow._dir.dc * off},${arrow._headPos.y + arrow._dir.dr * off}) rotate(${arrow._angle})`
+          );
+          if (p < 1) {
+            scheduleRAF(slide);
+          } else {
+            arrow.removed = true;
+            arrow.removing = false;
+            if (arrow._el) arrow._el.remove();
+            if (isLast && game && !game.finished) {
+              handleLevelWin();
+            }
+          }
+        }
+        scheduleRAF(slide);
+
+        updateGameHUD();
+      }
+
+      function useHint() {
+        if (!game || game.finished) return;
+        // If already highlighting a free arrow, just gently replay chime
+        if (game.hintArrowId !== null) {
+          const cur = game.arrows.find(a => a.id === game.hintArrowId && !a.removed && !a.removing);
+          if (cur) {
+            sfx.hint();
+            showToast('Follow the highlighted blue arrow');
+            return;
+          }
+          clearHintVisual();
+        }
+
+        // Spend free hint or coins
+        if (state.hints > 0) {
+          state.hints--;
+        } else if (state.coins >= HINT_COST) {
+          state.coins -= HINT_COST;
+          showToast(`Used ${HINT_COST} coins for a hint`);
+        } else {
+          sfx.blocked();
+          showToast(`Need ${HINT_COST} coins for a hint`);
+          return;
+        }
+        saveState();
+        game.hintsUsed++;
+
+        // Pick best currently free arrow (prefer one that blocks other arrows or earliest in solution!)
+        const free = game.arrows.filter(a => !a.removed && !a.removing && isRayClear(a.cells, game.rows, game.cols, game.occ, a.id));
+        if (free.length === 0) return;
+
+        let pick = free[0];
+        let bestUnblock = -1;
+        for (const cand of free) {
+          let u = 0;
+          const set = new Set(cand.cells.map(c => c[0] * game.cols + c[1]));
+          for (const other of game.arrows) {
+            if (other.id === cand.id || other.removed || other.removing) continue;
+            const head = other.cells[other.cells.length - 1];
+            const dir = getHeadDir(other.cells);
+            let r = head[0] + dir.dr, c = head[1] + dir.dc;
+            while (inBounds(r, c, game.rows, game.cols)) {
+              if (set.has(r * game.cols + c)) { u++; break; }
+              r += dir.dr; c += dir.dc;
+            }
+          }
+          if (u > bestUnblock) {
+            bestUnblock = u;
+            pick = cand;
+          }
+        }
+
+        game.hintArrowId = pick.id;
+        pick._el.classList.add('hinted');
+
+        // Draw animated dashed exit ray straight off the board
+        const headCell = pick.cells[pick.cells.length - 1];
+        const pt = cellCenter(headCell[0], headCell[1]);
+        const dir = pick._dir;
+        const far = Math.max(game.rows, game.cols) * CELL_SIZE + BOARD_PAD * 2;
+        const ray = elSvg('line', {
+          x1: pt.x + dir.dc * 20,
+          y1: pt.y + dir.dr * 20,
+          x2: pt.x + dir.dc * far,
+          y2: pt.y + dir.dr * far,
+          class: 'hint-ray'
+        });
+        document.getElementById('svg-fx-layer').appendChild(ray);
+        game.hintRayEl = ray;
+
+        sfx.hint();
+        vibrate(15);
+        updateGameHUD();
+      }
+
+      function handleLevelWin() {
+        game.finished = true;
+        clearHintVisual();
+        spawnWinConfetti();
+        sfx.win();
+        vibrate([20, 40, 20, 40, 35]);
+
+        // Calculate stars (1-3)
+        let stars = 1;
+        if (game.hearts === MAX_HEARTS && game.hintsUsed === 0) stars = 3;
+        else if (game.hearts >= 2) stars = 2;
+
+        // Calculate bonuses
+        const heartBonus = game.hearts * 100;
+        const hintlessBonus = game.hintsUsed === 0 ? 150 : 0;
+        const finalScore = game.score + heartBonus + hintlessBonus;
+        game.score = finalScore;
+
+        if (finalScore > state.bestScore) state.bestScore = finalScore;
+        state.totalArrows += game.arrows.length;
+        if (game.hintsUsed === 0) state.hintlessWins++;
+        if (game.hearts === MAX_HEARTS) {
+          state.flawlessStreak++;
+          if (state.flawlessStreak > state.bestFlawless) state.bestFlawless = state.flawlessStreak;
+        } else {
+          state.flawlessStreak = 0;
+        }
+
+        let coinsEarned = 0;
+        let bonusHintEarned = 0;
+        let isFirstClear = false;
+
+        if (game.isDaily) {
+          const already = !!state.daily.done[game.dailyKey];
+          const prevStars = Number(state.daily.done[game.dailyKey]) || 0;
+          state.daily.done[game.dailyKey] = Math.max(prevStars, stars);
+          if (!already) {
+            isFirstClear = true;
+            const yest = shiftDateKey(game.dailyKey, -1);
+            state.daily.streak = state.daily.lastDate === yest ? state.daily.streak + 1 : 1;
+            if (state.daily.streak > state.daily.bestStreak) state.daily.bestStreak = state.daily.streak;
+            state.daily.lastDate = game.dailyKey;
+            state.daily.total++;
+            coinsEarned = 75 + stars * 10;
+            bonusHintEarned = 1;
+          } else {
+            coinsEarned = 15;
+          }
+        } else {
+          const mode = game.mode;
+          const prevStars = Number(state.completed[mode][game.level]) || 0;
+          isFirstClear = prevStars === 0;
+          state.completed[mode][game.level] = Math.max(prevStars, stars);
+          if (game.level >= state.highestUnlocked[mode]) {
+            state.highestUnlocked[mode] = game.level + 1;
+          }
+          state.currentLevel[mode] = game.level + 1;
+
+          coinsEarned = isFirstClear ? (20 + game.hearts * 6 + (mode === 'findpath' ? 10 : 0)) : 8;
+          // Reward +1 free hint every 5 first-time clears!
+          const totalCleared = Object.keys(state.completed.classic).length + Object.keys(state.completed.findpath).length;
+          if (isFirstClear && totalCleared % 5 === 0) {
+            bonusHintEarned = 1;
+          }
+        }
+
+        state.coins += coinsEarned;
+        state.hints += bonusHintEarned;
+        saveState();
+        updateGameHUD();
+
+        // Populate Win Modal
+        document.getElementById('win-kicker').textContent = game.isDaily ? 'Daily Challenge cleared' : `${game.difficulty} cleared`;
+        document.getElementById('win-title').textContent = game.isDaily ? 'Challenge Complete' : `Level ${game.level} Complete`;
+
+        const starWrap = document.getElementById('win-stars');
+        starWrap.innerHTML = '';
+        for (let i = 1; i <= 3; i++) {
+          const div = document.createElement('div');
+          div.className = 'win-star' + (i <= stars ? ' earned' : '');
+          div.innerHTML = renderStarSvg(i <= stars, 42);
+          starWrap.appendChild(div);
+        }
+
+        const br = document.getElementById('win-breakdown');
+        br.innerHTML = `
+          <div class="breakdown-row"><span>Arrow escapes</span><strong class="tabular">+${(finalScore - heartBonus - hintlessBonus).toLocaleString()}</strong></div>
+          <div class="breakdown-row"><span>Hearts remaining (${game.hearts}/${MAX_HEARTS})</span><strong class="tabular">+${heartBonus}</strong></div>
+          ${hintlessBonus ? `<div class="breakdown-row"><span>No-hint bonus</span><strong class="tabular">+${hintlessBonus}</strong></div>` : ''}
+          <div class="breakdown-row total"><span>Level score</span><strong class="tabular">${finalScore.toLocaleString()}</strong></div>
+          <div class="breakdown-row"><span>Coins earned</span><strong class="tabular" style="color:var(--amber);">+${coinsEarned}${bonusHintEarned ? ` · +${bonusHintEarned} free hint` : ''}</strong></div>
+        `;
+
+        const nextBtn = document.getElementById('win-next-btn');
+        nextBtn.textContent = game.isDaily ? 'Done — Back to Daily' : `Play Level ${game.level + 1}`;
+
+        setTimeout(() => openModal('modal-win'), 260);
+      }
+
+      /* =====================================================================
+         11. EVENT WIRING
+         ===================================================================== */
+      function switchMode(newMode) {
+        if (state.mode === newMode) return;
+        sfx.tap();
+        state.mode = newMode;
+        saveState();
+        if (currentScreen === 'home') renderHome();
+        if (currentScreen === 'levels') {
+          syncMapToLevel(state.highestUnlocked[newMode]);
+          renderLevelsScreen();
+        }
+      }
+
+      // Home
+      document.getElementById('mode-btn-classic').addEventListener('click', () => switchMode('classic'));
+      document.getElementById('mode-btn-findpath').addEventListener('click', () => switchMode('findpath'));
+      document.getElementById('lvl-mode-classic').addEventListener('click', () => switchMode('classic'));
+      document.getElementById('lvl-mode-findpath').addEventListener('click', () => switchMode('findpath'));
+
+      document.getElementById('home-play-btn').addEventListener('click', () => {
+        sfx.tap();
+        const lvl = Math.min(state.currentLevel[state.mode], state.highestUnlocked[state.mode]);
+        startLevel(state.mode, lvl, false);
+      });
+
+      document.getElementById('nav-levels-btn').addEventListener('click', () => {
+        sfx.tap();
+        syncMapToLevel(state.highestUnlocked[state.mode]);
+        showScreen('levels');
+      });
+
+      document.getElementById('nav-daily-btn').addEventListener('click', () => {
+        sfx.tap();
+        showScreen('daily');
+      });
+
+      document.getElementById('nav-rewards-btn').addEventListener('click', () => {
+        sfx.tap();
+        showScreen('rewards');
+      });
+
+      document.getElementById('nav-continue-other-btn').addEventListener('click', () => {
+        sfx.tap();
+        const other = state.mode === 'classic' ? 'findpath' : 'classic';
+        state.mode = other;
+        saveState();
+        startLevel(other, state.highestUnlocked[other], false);
+      });
+
+      document.getElementById('preview-reset-btn').addEventListener('click', () => {
+        sfx.tap();
+        renderPreviewBoard();
+      });
+
+      // Levels screen
+      document.getElementById('levels-back-btn').addEventListener('click', () => { sfx.tap(); showScreen('home'); });
+      document.getElementById('page-prev-btn').addEventListener('click', () => {
+        if (mapPage > 0) {
+          sfx.tap();
+          mapPage--;
+          renderLevelsScreen();
+        }
+      });
+      document.getElementById('page-next-btn').addEventListener('click', () => {
+        sfx.tap();
+        mapPage++;
+        renderLevelsScreen();
+      });
+      document.getElementById('jump-form').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const raw = Number(document.getElementById('jump-input').value);
+        if (!Number.isFinite(raw) || raw < 1) {
+          showToast('Enter a level number starting at 1');
+          return;
+        }
+        const lvl = Math.floor(raw);
+        const highest = state.highestUnlocked[state.mode];
+        if (lvl > highest) {
+          syncMapToLevel(lvl);
+          renderLevelsScreen();
+          showToast(`Level ${lvl} is locked — clear Level ${highest} first`);
+          return;
+        }
+        sfx.tap();
+        startLevel(state.mode, lvl, false);
+      });
+
+      // Daily screen
+      document.getElementById('daily-back-btn').addEventListener('click', () => { sfx.tap(); showScreen('home'); });
+      document.getElementById('daily-play-btn').addEventListener('click', () => {
+        sfx.tap();
+        startLevel('classic', 1, true);
+      });
+
+      // Rewards screen
+      document.getElementById('rewards-back-btn').addEventListener('click', () => { sfx.tap(); showScreen('home'); });
+      document.getElementById('claim-login-btn').addEventListener('click', () => {
+        if (!hasClaimableLoginBonus()) return;
+        const idx = state.loginBonus.dayIndex % 7;
+        const r = LOGIN_REWARDS[idx];
+        state.coins += r.coins;
+        state.hints += r.hints;
+        state.loginBonus.lastClaim = getLocalDateKey();
+        state.loginBonus.dayIndex = (idx + 1) % 7;
+        saveState();
+        sfx.reward();
+        vibrate([18, 30, 18]);
+        showToast(`Claimed +${r.coins} coins${r.hints ? ` & +${r.hints} hint` : ''}`);
+        renderRewardsScreen();
+      });
+
+      // Gameplay toolbar
+      document.getElementById('game-back-btn').addEventListener('click', () => {
+        sfx.tap();
+        cancelAllAnimations();
+        showScreen(game && game.isDaily ? 'daily' : 'home');
+      });
+      document.getElementById('btn-hint').addEventListener('click', useHint);
+      document.getElementById('btn-restart').addEventListener('click', () => {
+        sfx.tap();
+        if (!game) return;
+        startLevel(game.mode, game.level, game.isDaily);
+      });
+      document.getElementById('btn-map').addEventListener('click', () => {
+        sfx.tap();
+        cancelAllAnimations();
+        if (game && !game.isDaily) syncMapToLevel(game.level);
+        showScreen('levels');
+      });
+
+      // Settings modal
+      function openSettingsModal() {
+        sfx.tap();
+        document.getElementById('toggle-sound').classList.toggle('on', state.settings.sound);
+        document.getElementById('toggle-sound').setAttribute('aria-checked', String(state.settings.sound));
+        document.getElementById('toggle-vibrate').classList.toggle('on', state.settings.vibrate);
+        document.getElementById('toggle-vibrate').setAttribute('aria-checked', String(state.settings.vibrate));
+        document.querySelectorAll('.anim-seg button').forEach(b => {
+          b.classList.toggle('active', b.dataset.anim === state.settings.anim);
+        });
+        document.getElementById('settings-restart-btn').style.display = currentScreen === 'game' ? '' : 'none';
+        openModal('modal-settings');
+      }
+
+      document.getElementById('home-settings-btn').addEventListener('click', openSettingsModal);
+      document.getElementById('game-settings-btn').addEventListener('click', openSettingsModal);
+      document.getElementById('settings-close-btn').addEventListener('click', () => closeModal('modal-settings'));
+      document.getElementById('modal-settings').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-settings') closeModal('modal-settings');
+      });
+
+      document.getElementById('toggle-sound').addEventListener('click', function () {
+        state.settings.sound = !state.settings.sound;
+        this.classList.toggle('on', state.settings.sound);
+        this.setAttribute('aria-checked', String(state.settings.sound));
+        saveState();
+        if (state.settings.sound) sfx.tap();
+      });
+
+      document.getElementById('toggle-vibrate').addEventListener('click', function () {
+        state.settings.vibrate = !state.settings.vibrate;
+        this.classList.toggle('on', state.settings.vibrate);
+        this.setAttribute('aria-checked', String(state.settings.vibrate));
+        saveState();
+        if (state.settings.vibrate) vibrate(20);
+      });
+
+      document.querySelectorAll('.anim-seg button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.settings.anim = btn.dataset.anim;
+          document.querySelectorAll('.anim-seg button').forEach(b => b.classList.toggle('active', b === btn));
+          applyMotionPreference();
+          saveState();
+          sfx.tap();
+        });
+      });
+
+      document.getElementById('settings-restart-btn').addEventListener('click', () => {
+        closeModal('modal-settings');
+        if (game) startLevel(game.mode, game.level, game.isDaily);
+      });
+
+      document.getElementById('settings-reset-btn').addEventListener('click', () => {
+        closeModal('modal-settings');
+        openModal('modal-confirm-reset');
+      });
+
+      document.getElementById('reset-cancel-btn').addEventListener('click', () => closeModal('modal-confirm-reset'));
+      document.getElementById('reset-confirm-btn').addEventListener('click', () => {
+        const keepSettings = state.settings;
+        state = createDefaultState();
+        state.settings = keepSettings;
+        saveState();
+        closeModal('modal-confirm-reset');
+        cancelAllAnimations();
+        showToast('All progress reset');
+        showScreen('home');
+      });
+
+      // Win modal
+      document.getElementById('win-next-btn').addEventListener('click', () => {
+        sfx.tap();
+        closeModal('modal-win');
+        if (game.isDaily) {
+          showScreen('daily');
+        } else {
+          startLevel(game.mode, game.level + 1, false);
+        }
+      });
+      document.getElementById('win-replay-btn').addEventListener('click', () => {
+        sfx.tap();
+        closeModal('modal-win');
+        startLevel(game.mode, game.level, game.isDaily);
+      });
+      document.getElementById('win-map-btn').addEventListener('click', () => {
+        sfx.tap();
+        closeModal('modal-win');
+        if (!game.isDaily) syncMapToLevel(game.level);
+        showScreen('levels');
+      });
+
+      // Lose modal
+      document.getElementById('lose-refill-btn').addEventListener('click', () => {
+        if (state.coins < REFILL_COST || !game) {
+          showToast(`Need ${REFILL_COST} coins to refill`);
+          return;
+        }
+        state.coins -= REFILL_COST;
+        game.hearts = MAX_HEARTS;
+        game.finished = false;
+        saveState();
+        sfx.reward();
+        closeModal('modal-lose');
+        updateGameHUD();
+      });
+      document.getElementById('lose-restart-btn').addEventListener('click', () => {
+        sfx.tap();
+        closeModal('modal-lose');
+        startLevel(game.mode, game.level, game.isDaily);
+      });
+      document.getElementById('lose-map-btn').addEventListener('click', () => {
+        sfx.tap();
+        closeModal('modal-lose');
+        if (game && !game.isDaily) syncMapToLevel(game.level);
+        showScreen('levels');
+      });
+
+      // Keyboard Escape closes open modals
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeModal('modal-settings');
+          closeModal('modal-confirm-reset');
+        }
+      });
+
+      // Boot!
+      applyMotionPreference();
+      renderHome();
+    })();
+  </script>
+</body>
+</html>

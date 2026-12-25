@@ -1,0 +1,6 @@
+{
+  "name": "Arrow Escape",
+  "description": "A clean, responsive arrow tap puzzle game with thousands of solvable procedural levels, two game modes, daily challenges, and offline LocalStorage progression.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
